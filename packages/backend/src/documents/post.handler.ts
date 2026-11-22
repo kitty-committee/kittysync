@@ -1,7 +1,7 @@
 import { type FastifyReply, type FastifyRequest } from "fastify";
 import { documentsTable } from "../db/schema.ts";
+import type { DatabaseClient } from "../app.ts";
 import { z, ZodError } from "zod/v3";
-import { db } from "../app.ts";
 import "dotenv/config";
 
 /**
@@ -10,7 +10,7 @@ import "dotenv/config";
     @param {string} authorId - The ID of the author of the document.
     will throw an error if the insert fails.
 */
-export async function insertDocument(title: string, authorId: string) {
+export async function insertDocument(db: DatabaseClient, title: string, authorId: string) {
     try {
         const document = await db.insert(documentsTable).values({ title, authorId }).returning();
         console.log("Document inserted successfully");
@@ -57,7 +57,7 @@ export async function postDocumentHandler(request: FastifyRequest, reply: Fastif
     }
 
     try {
-        const [document] = await insertDocument(title, authorId);
+        const [document] = await insertDocument(request.server.db, title, authorId);
         reply.statusCode = 201;
         reply.send(document);
     } catch (error) {

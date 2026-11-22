@@ -18,8 +18,7 @@ const clientConnections: Map<WebSocket, ClientConnection> = new Map<WebSocket, C
  * Register collaboration plugin
  * @param app Fastify instance
  */
-export function register(app: Fastify.FastifyInstance, options: { hocuspocus: Hocuspocus }) {
-    const { hocuspocus } = options;
+export function register(app: Fastify.FastifyInstance) {
     app.get(
         "/api/collaboration",
         { preHandler: authenticationHook, websocket: true },
@@ -79,7 +78,7 @@ export function register(app: Fastify.FastifyInstance, options: { hocuspocus: Ho
 
             // Pass the raw request to hocuspocus to handle
 
-            const clientConnection: ClientConnection = hocuspocus.handleConnection(socket, request, {
+            const clientConnection: ClientConnection = app.hocuspocus.handleConnection(socket, request, {
                 user: req.user!,
             });
             clientConnections.set(socket, clientConnection);

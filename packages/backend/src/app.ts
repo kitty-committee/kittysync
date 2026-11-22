@@ -1,9 +1,11 @@
 import { awarenessStateSchema, GLOBAL_PRESENCE_DOCUMENT, type AwarenessState, type UserDb } from "@kittysync/common";
 import { NotAuthenticated, DocumentNotFound, UpdateForbidden } from "./collaboration/errors.ts";
+import { type TokenProvider, JwtTokenProvider } from "./auth/session/session-tokens.ts";
 import { register as registerDocuments } from "./documents/documents.routes.ts";
 import { register as registerHocus } from "./collaboration/collaboration.ts";
 import { store as dbStore } from "./collaboration/database/store.ts";
 import { fetch as dbFetch } from "./collaboration/database/fetch.ts";
+import type { fetchPayload, storePayload } from "@hocuspocus/server";
 import { Redis as HocusRedis } from "@hocuspocus/extension-redis";
 import { register as registerAuth } from "./auth/auth.routes.ts";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
@@ -22,18 +24,16 @@ import Fastify from "fastify";
 import { Pool } from "pg";
 import * as z from "zod";
 
-const pool = new Pool(configuration.database);
-export const db = drizzle({ client: pool });
-
-/** Creates a Redis client instance */
-export function createRedis() {
-    return new Redis(6379, configuration.redisHost);
-}
-
-/** The global redis client, not to be used with subscriptions */
-export const redis = createRedis();
+export type DatabaseClient = ReturnType<typeof drizzle>;
 
 declare module "fastify" {
+    interface FastifyInstance {
+        db: DatabaseClient;
+        redis: Redis;
+        tokenProvider: TokenProvider;
+        hocuspocus: Hocuspocus<{ user: UserDb }>;
+    }
+
     interface FastifyRequest {
         user: UserDb | null;
     }
@@ -41,11 +41,20 @@ declare module "fastify" {
 
 /** Creates an instance of the KittySync backend application */
 export async function createApp() {
-    await migrate(db, { migrationsFolder: fileURLToPath(new URL("../drizzle", import.meta.url)) });
-
     const app = Fastify({
         logger: true,
     });
+
+    const pool = new Pool(configuration.database);
+    const db = drizzle({ client: pool });
+    /** The app Redis client, not to be used with subscriptions */
+    const redis = new Redis(6379, configuration.redisHost);
+
+    app.decorate("db", db);
+    app.decorate("redis", redis);
+    app.decorate("tokenProvider", new JwtTokenProvider());
+
+    await migrate(db, { migrationsFolder: fileURLToPath(new URL("../drizzle", import.meta.url)) });
 
     const hocuspocus = new Hocuspocus<{ user: UserDb }>({
         extensions: [
@@ -55,8 +64,8 @@ export async function createApp() {
                 port: 6379,
             }),
             new Database({
-                fetch: dbFetch,
-                store: dbStore,
+                fetch: (payload: fetchPayload<{ user: UserDb }>) => dbFetch(db, payload),
+                store: (payload: storePayload<{ user: UserDb }>) => dbStore(db, payload),
             }),
         ],
 
@@ -74,7 +83,7 @@ export async function createApp() {
                 // which does not proceed once an error is received.
                 const docId = z.uuid().safeParse(documentName);
                 if (!docId.success) throw new DocumentNotFound();
-                const docs = await getDocuments(docId.data);
+                const docs = await getDocuments(db, docId.data);
                 if (docs.length === 0) {
                     throw new DocumentNotFound();
                 }
@@ -132,6 +141,8 @@ export async function createApp() {
         },
     });
 
+    app.decorate("hocuspocus", hocuspocus);
+
     await app.register(fastifyCookie);
     await app.register(websocket);
 
@@ -145,19 +156,18 @@ export async function createApp() {
         return reply.type("text/html").sendFile("404.html");
     });
 
-    // decorate fastify
     app.decorateRequest("user", null);
 
     // Register auth routes
     await app.register(registerAuth);
     await app.register(registerDocuments);
-    await app.register(registerHocus, { hocuspocus });
+    await app.register(registerHocus);
 
-    app.addHook("onClose", (_instance, done) => {
+    app.addHook("onClose", async () => {
         hocuspocus.closeConnections();
         hocuspocus.flushPendingStores();
-
-        done();
+        await redis.quit();
+        await pool.end();
     });
 
     // return the app instance
