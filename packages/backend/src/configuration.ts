@@ -7,10 +7,11 @@ const envPath = findConfig(".env");
 if (envPath) dotenv.config({ path: envPath });
 
 // Define a schema for the expected environment variables
-const env = z
+const env = await z
     .object({
         KITTYSYNC_APP_DOMAIN: z.hostname(),
         KITTYSYNC_REDIS_HOST: z.hostname(),
+        KITTYSYNC_REDIS_PORT: z.coerce.number().int().positive().default(6379),
         KITTYSYNC_DB_PASSWORD: z.string(),
         KITTYSYNC_DB_HOST: z.hostname(),
         KITTYSYNC_DB_NAME: z.string(),
@@ -19,7 +20,11 @@ const env = z
         KITTYSYNC_SECRET_KEY: z.string().min(32),
         KITTYSYNC_TOKEN_LIFETIME: z.coerce.number().int().positive().default(86400), // Default to 24 hours if not specified
     })
-    .parse(process.env);
+    .parseAsync(process.env)
+    .catch((err) => {
+        console.error("MISSING REQUIRED CONFIGURATION:", err);
+        process.exit(1);
+    });
 
 /**
  * Configuration object containing application settings loaded from environment variables.
@@ -42,4 +47,11 @@ export const configuration = {
         host: env.KITTYSYNC_DB_HOST,
         user: env.KITTYSYNC_DB_USER,
     },
+    /// Redis configuration settings for connecting to the Redis server.
+    redis: {
+        host: env.KITTYSYNC_REDIS_HOST,
+        port: env.KITTYSYNC_REDIS_PORT,
+    },
 };
+
+export type Configuration = typeof configuration;
