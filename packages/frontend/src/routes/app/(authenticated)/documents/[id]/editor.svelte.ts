@@ -14,6 +14,7 @@ import {
     type AwarenessState,
     type UserDb,
 } from "@kittysync/common";
+import { pollNode } from "../../../../../lib/tiptap-extensions/poll-extension";
 import { CollaborationCaret } from "@tiptap/extension-collaboration-caret";
 import { Collaboration } from "@tiptap/extension-collaboration";
 import type { Attachment } from "svelte/attachments";
@@ -21,7 +22,6 @@ import StarterKit from "@tiptap/starter-kit";
 import { Markdown } from "@tiptap/markdown";
 import { Editor } from "@tiptap/core";
 import { untrack } from "svelte";
-import { pollNode } from "../../../../../lib/tiptap-extensions/poll-extension";
 
 export type EditorPeer = {
     clientId: number;

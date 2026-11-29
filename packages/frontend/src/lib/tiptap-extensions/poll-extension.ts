@@ -1,11 +1,9 @@
-
 import { mergeAttributes, Node } from "@tiptap/core";
 
 type PollOptions = {
     id: string;
     label: string;
 };
-
 
 export const pollNode = Node.create({
     name: "poll",
@@ -15,34 +13,32 @@ export const pollNode = Node.create({
         return {
             pollId: {
                 default: null,
-                parseHTML: (element) => element.getAttribute('data-poll-id'),
+                parseHTML: (element) => element.getAttribute("data-poll-id"),
                 renderHTML: (attributes) => {
                     return {
-                        'data-poll-id': attributes['pollId'],
+                        "data-poll-id": attributes["pollId"],
                     };
-                }
+                },
             },
             question: {
                 default: "",
-                parseHTML: (element) => element.getAttribute('data-question'),
+                parseHTML: (element) => element.getAttribute("data-question"),
                 renderHTML: (attributes) => {
                     return {
-                        'data-question': attributes['question'],
+                        "data-question": attributes["question"],
                     };
-                }
+                },
             },
             options: {
                 default: [],
-                parseHTML: (element) =>
-                    JSON.parse(element.getAttribute('data-options') ?? "[]") as PollOptions[],
+                parseHTML: (element) => JSON.parse(element.getAttribute("data-options") ?? "[]") as PollOptions[],
                 renderHTML: (attributes) => {
                     return {
-                        'data-options': JSON.stringify(attributes['options']),
+                        "data-options": JSON.stringify(attributes["options"]),
                     };
-                }
+                },
             },
         };
-
     },
 
     //review this, it's mostly ai generated, and id like a sane person to look it over
@@ -55,7 +51,7 @@ export const pollNode = Node.create({
 
             const dom = document.createElement("section");
             dom.className = "poll-node-view";
-            dom.dataset['type'] = "poll";
+            dom.dataset["type"] = "poll";
             dom.contentEditable = "false";
 
             const fieldset = document.createElement("fieldset");
@@ -88,9 +84,7 @@ export const pollNode = Node.create({
                 changeButton.hidden = !showingVote;
                 voteButton.disabled = selectedOptionId === null;
                 voteButton.textContent = votedOptionId === null ? "Vote" : "Save change";
-                status.textContent = showingVote && votedOption
-                    ? `Your vote: ${votedOption.label}`
-                    : "";
+                status.textContent = showingVote && votedOption ? `Your vote: ${votedOption.label}` : "";
             };
 
             const renderOptions = () => {
@@ -191,5 +185,5 @@ export const pollNode = Node.create({
             ["p", {}, node.attrs["question"]],
             ["ul", {}, ...options.map((option) => ["li", {}, option.label])],
         ];
-    }
-})
+    },
+});
