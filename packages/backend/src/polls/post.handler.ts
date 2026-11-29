@@ -4,9 +4,9 @@ import { db } from "../app.ts";
 import "dotenv/config";
 
 
-export async function insertPoll(documentId: string, pollQuestion: string, pollOptions: string[], createdBy: string) {
+export async function insertPoll(documentId: string, pollQuestion: string, pollOptions: string[]) {
     return db.transaction(async (tx) => {
-        const [poll] = await tx.insert(pollTable).values({ documentId, pollQuestion, createdBy }).returning();
+        const [poll] = await tx.insert(pollTable).values({ documentId, pollQuestion }).returning();
 
         const optionsToInsert = pollOptions.map((optionText, index) => ({
             pollId: poll.id,
@@ -33,7 +33,7 @@ export async function postPollHandler(request: FastifyRequest, reply: FastifyRep
     }
 
     try {
-        const { poll, options } = await insertPoll(documentId, pollQuestion, pollOptions, request.user.id);
+        const { poll, options } = await insertPoll(documentId, pollQuestion, pollOptions);
         reply.code(201).send({ poll, options });
     } catch (error) {
         console.error("Error inserting poll:", error);
