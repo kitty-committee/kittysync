@@ -1,10 +1,10 @@
 import { pollOptionTable, pollTable, pollVoteTable } from "../db/schema.ts";
 import type { FastifyReply, FastifyRequest } from "fastify";
+import { POLL_UPDATE_CHANNEL } from "./poll-updates.ts";
 import { and, eq } from "drizzle-orm";
+import { redis } from "../app.ts";
 import { db } from "../app.ts";
 import { z } from "zod/v3";
-import { POLL_UPDATE_CHANNEL } from "./poll-updates.ts";
-import { redis } from "../app.ts";
 
 const paramsSchema = z.object({
     pollId: z.string().uuid(),
@@ -48,7 +48,11 @@ export async function votePollHandler(request: VoteRequest, reply: FastifyReply)
     const { optionId } = body.data;
 
     try {
-        const [poll] = await db.select({ id: pollTable.id, documentId: pollTable.documentId }).from(pollTable).where(eq(pollTable.id, pollId)).limit(1);
+        const [poll] = await db
+            .select({ id: pollTable.id, documentId: pollTable.documentId })
+            .from(pollTable)
+            .where(eq(pollTable.id, pollId))
+            .limit(1);
 
         if (!poll) {
             return reply.code(404).send({ error: "Poll not found." });

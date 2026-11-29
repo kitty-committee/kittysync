@@ -1,5 +1,6 @@
 import { awarenessStateSchema, GLOBAL_PRESENCE_DOCUMENT, type AwarenessState, type UserDb } from "@kittysync/common";
 import { NotAuthenticated, DocumentNotFound, UpdateForbidden } from "./collaboration/errors.ts";
+import { POLL_UPDATE_CHANNEL, pollUpdateMessageSchema } from "./polls/poll-updates.ts";
 import { register as registerDocuments } from "./documents/documents.routes.ts";
 import { register as registerHocus } from "./collaboration/collaboration.ts";
 import { store as dbStore } from "./collaboration/database/store.ts";
@@ -16,7 +17,6 @@ import { configuration } from "./configuration.ts";
 import { Hocuspocus } from "@hocuspocus/server";
 import staticFastify from "@fastify/static";
 import fastifyCookie from "@fastify/cookie";
-import { POLL_UPDATE_CHANNEL, pollUpdateMessageSchema } from "./polls/poll-updates.ts";
 import websocket from "@fastify/websocket";
 import { fileURLToPath } from "node:url";
 import { Redis } from "ioredis";
@@ -132,7 +132,6 @@ export async function createApp() {
                 }
             }
         },
-
     });
     const pollUpdatesSubscriber = createRedis();
 
@@ -196,5 +195,3 @@ export async function createApp() {
     // return the app instance
     return app;
 }
-
-
