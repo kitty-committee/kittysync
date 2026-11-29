@@ -1,0 +1,10 @@
+@use "@catppuccin/palette/scss/catppuccin";
+@use "sass:map";
+
+@each $flavor, $color in catppuccin.$palette {
+    :root.#{$flavor} {
+        @each $shade, $value in $color {
+            --#{$shade}: #{$value};
+        }
+    }
+}

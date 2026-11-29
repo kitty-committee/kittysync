@@ -49,6 +49,14 @@
 </div>
 
 <style>
+    * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+        color: var(--text);
+        background-color: var(--mantle);
+    }
+
     .align-vertical-right-col {
         display: flex;
         align-items: right;
@@ -85,7 +93,8 @@
         margin-bottom: 5px;
         border: none;
         border-radius: 20px 20px 20px 0;
-        background-color: rgb(158, 231, 255);
+        background-color: var(--lavender);
+        color: var(--base);
     }
 
     .user-input-button {
@@ -99,10 +108,11 @@
         font-size: 1em;
         border-radius: 100%;
         border: none;
-        background-color: rgb(158, 231, 255);
+        background-color: var(--lavender);
+        color: var(--base);
     }
     .user-input-button:hover {
-        background-color: rgb(131, 224, 255);
+        background-color: var(--blue);
     }
 
     .message {
@@ -115,7 +125,8 @@
 
     .message:nth-child(odd) {
         border-radius: 20px 20px 20px 0;
-        background-color: rgb(158, 231, 255);
+        background-color: var(--lavender);
+        color: var(--base);
         text-align: left;
     }
     .message:nth-child(odd)::before {
@@ -124,7 +135,8 @@
 
     .message:nth-child(even) {
         border-radius: 20px 20px 0 20px;
-        background-color: whitesmoke;
+        background-color: var(--rosewater);
+        color: var(--base);
         text-align: right;
     }
     .message:nth-child(even)::after {
@@ -134,20 +146,21 @@
     .large-editor-button {
         width: 50px;
         height: 50px;
+        min-height: 50px;
+        min-width: 50px;
         font-size: 2em;
         border-radius: 100%;
         padding-bottom: 5px;
         border: none;
         background-color: transparent;
     }
+    .large-editor-button:hover {
+        background-color: var(--overlay0);
+    }
 
     .message-chatbox {
         width: 15vw;
         height: 80vh;
-    }
-
-    .large-editor-button:hover {
-        background-color: #f2f2f2;
     }
 
     .form {
@@ -164,6 +177,12 @@
         .chatbox-container {
             margin: 20px 0 20px 0px;
             width: 35%;
+        }
+        .chatbox-container-visible {
+            width: 35%;
+        }
+        .chatbox-container-hidden {
+            width: 10%;
         }
         .message-chatbox {
             width: 100%;
@@ -188,7 +207,7 @@
             width: 90vw;
         }
         .chatbox-container-hidden {
-            width: 35%;
+            width: 10%;
         }
 
         .form {

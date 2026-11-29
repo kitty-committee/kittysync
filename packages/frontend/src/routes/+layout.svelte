@@ -1,9 +1,15 @@
 <script lang="ts">
     import favicon from "#lib/assets/favicon.svg";
     import type { LayoutProps } from "./$types";
+    import { onMount } from "svelte";
     import "greset/greset.css";
+    import "#lib/style.scss";
 
     let { children }: LayoutProps = $props();
+
+    onMount(() => {
+        document.documentElement.setAttribute("class", localStorage.getItem("theme") ?? "macchiato");
+    });
 </script>
 
 <svelte:head>
