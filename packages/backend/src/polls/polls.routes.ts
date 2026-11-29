@@ -1,6 +1,7 @@
 import { votePollHandler } from "./vote.handler.ts";
 import { postPollHandler } from "./post.handler.ts";
 import { getPollHandler } from "./get.handlers.ts";
+import { deletePollHandler } from "./delete.handler.ts";
 import { authenticationHook } from "../util.ts";
 import Fastify from "fastify";
 
@@ -20,6 +21,13 @@ function routes(app: Fastify.FastifyInstance) {
         { preHandler: authenticationHook },
         votePollHandler,
     );
+
+    app.delete<{ Params: { pollId: string } }>(
+        "/polls/:pollId",
+        { preHandler: authenticationHook },
+        deletePollHandler,
+    );
+
 }
 export async function register(app: Fastify.FastifyInstance) {
     await app.register(routes, { prefix: "/api" });

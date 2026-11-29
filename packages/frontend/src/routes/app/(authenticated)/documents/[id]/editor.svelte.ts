@@ -22,11 +22,40 @@ import StarterKit from "@tiptap/starter-kit";
 import { Markdown } from "@tiptap/markdown";
 import { Editor } from "@tiptap/core";
 import { untrack } from "svelte";
+import { z } from "zod";
+import { SvelteMap, SvelteSet } from "svelte/reactivity";
+import { fetchApi } from "#lib"
+import { error } from "@sveltejs/kit";
 
 export type EditorPeer = {
     clientId: number;
     name: string;
 };
+
+const pollUpdateSchema = z.object({
+    type: z.literal("poll-updated"),
+    pollId: z.string().uuid(),
+});
+
+const pollSchema = z.object({
+    id: z.string().uuid(),
+    documentId: z.string().uuid(),
+    pollQuestion: z.string(),
+    options: z.array(
+        z.object({
+            pollId: z.string().uuid(),
+            optionId: z.string(),
+            optionText: z.string(),
+            totalVotes: z.number(),
+        }),
+    ),
+});
+
+const pollResponseSchema = z.array(pollSchema);
+export type PollResult = z.infer<typeof pollSchema>;
+
+
+
 
 export class KittySyncEditor {
     private _provider: HocuspocusProvider | null;
@@ -34,10 +63,14 @@ export class KittySyncEditor {
     public peers: EditorPeer[] = $state([]);
     public connected: boolean = $state(false);
     public loaded: boolean = $state(false);
+    public pollResults: Record<string, PollResult> = $state({});
+    private pollSubscribers = new SvelteMap<string, Set<(poll: PollResult) => void>>();
     private _editor: Editor | null;
     public editable = $state(false);
     private readonly user: UserDb;
     public ready = $derived(this.connected && this.loaded);
+
+
 
     public constructor(options: { user: UserDb; editing: boolean }) {
         this.editable = options.editing;
@@ -58,6 +91,106 @@ export class KittySyncEditor {
         return this._provider;
     }
 
+    private onstateless = ({ payload }: { payload: string }) => {
+        let message: unknown;
+        try {
+            message = JSON.parse(payload);
+        } catch (error) {
+            console.error("Failed to parse stateless message:", error);
+            return;
+        }
+
+        const parsedMessage = pollUpdateSchema.safeParse(message);
+        if (!parsedMessage.success) {
+            console.error("Invalid stateless message format:", parsedMessage.error);
+            return;
+        }
+
+        void this.refreshPollData(parsedMessage.data.pollId).catch((error: unknown) => {
+            console.error("Failed to refresh poll data after update:", error);
+        });
+
+    };
+
+    public subscribeToPoll = (
+        pollId: string,
+        listener: (poll: PollResult) => void,
+    ): (() => void) => {
+        let listeners = this.pollSubscribers.get(pollId);
+
+        if (!listeners) {
+            listeners = new SvelteSet();
+            this.pollSubscribers.set(pollId, listeners);
+        }
+
+        listeners.add(listener);
+
+        const currentPoll = this.pollResults[pollId];
+        if (currentPoll) listener(currentPoll);
+
+        return () => {
+            listeners.delete(listener);
+            if (listeners.size === 0) this.pollSubscribers.delete(pollId);
+        };
+    };
+
+    private publishPoll = (poll: PollResult) => {
+        this.pollResults = { ...this.pollResults, [poll.id]: poll };
+
+        for (const listener of this.pollSubscribers.get(poll.id) ?? []) {
+            listener(poll);
+        }
+    };
+
+    private submitPollVote = async (
+        pollId: string,
+        optionId: string,
+    ): Promise<void> => {
+        const response = await fetchApi(`polls/${encodeURIComponent(pollId)}/vote`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ optionId }),
+        });
+
+        if (!response.ok) {
+            throw new Error(`Failed to submit vote (${response.status}).`);
+        }
+
+        try {
+            await this.refreshPollData(pollId);
+        } catch (error) {
+            console.error("Vote was saved, but poll results could not be refreshed:", error);
+        }
+    };
+
+    private refreshPollData = async (pollId: string) => {
+        const response = await fetchApi(`polls/${encodeURIComponent(pollId)}`);
+
+        if (!response.ok) {
+            throw error(response.status, "Failed to fetch poll data.");
+        }
+
+        const [poll] = pollResponseSchema.parse(await response.json());
+        if (!poll) throw new Error("Poll refresh returned no poll.");
+
+        this.publishPoll(poll);
+    }
+
+    private refreshDocumentPolls = async (documentId: string) => {
+        const response = await fetchApi(
+            `documents/${encodeURIComponent(documentId)}/polls`,
+        );
+
+        if (!response.ok) {
+            throw new Error(`Failed to load document polls (${response.status}).`);
+        }
+
+        const polls = pollResponseSchema.parse(await response.json());
+        for (const poll of polls) {
+            this.publishPoll(poll);
+        }
+    };
+
     public attach = (document: string): Attachment => {
         return (element: Element) =>
             untrack(() => {
@@ -72,6 +205,7 @@ export class KittySyncEditor {
                 return () => {
                     // unsubscribe from events
                     window.removeEventListener("pageshow", this.onpageshow);
+                    provider.off("stateless", this.onstateless);
 
                     // destroy resources
                     provider.destroy();
@@ -96,7 +230,10 @@ export class KittySyncEditor {
                 StarterKit.configure({ undoRedo: false }),
                 Collaboration.configure({ document: ydoc, field: "content" }),
                 Markdown,
-                pollNode,
+                pollNode.configure({
+                    subscribeToPoll: this.subscribeToPoll,
+                    onVote: this.submitPollVote,
+                }),
                 CollaborationCaret.configure({
                     provider: this.provider,
                     // collaboration caret requires the name and color of the user to display the caret correctly
@@ -109,20 +246,46 @@ export class KittySyncEditor {
     };
 
     private createProvider = (document: string, ydoc: Y.Doc): HocuspocusProvider => {
+
+        let initialSyncComplete = false;
+
+        const loadPolls = () => {
+            void this.refreshDocumentPolls(document).catch((error: unknown) => {
+                console.error("Failed to load document poll results:", error);
+            });
+        };
+
         this._provider = new HocuspocusProvider({
             document: ydoc,
             name: document,
             url: "/api/collaboration",
-            onStatus: this.onstatus,
+            onStatus: (event) => {
+                const wasConnected = this.connected;
+                this.onstatus(event);
+
+                if (!wasConnected && this.loaded && event.status === "connected") {
+                    loadPolls();
+                }
+            },
+            onSynced: () => {
+                this.onsynced();
+
+                if (!initialSyncComplete) {
+                    initialSyncComplete = true;
+                    loadPolls();
+                }
+            },
             onAuthenticationFailed: this.onfail,
             onDisconnect: this.ondisconnect,
-            onSynced: this.onsynced,
         });
 
         this._provider.on("awarenessChange", this.updatePeers);
         this._provider.on("open", this.republishPresence);
+        this._provider.on("stateless", this.onstateless);
         return this._provider;
     };
+
+
 
     private onsynced = () => {
         this.loaded = true;

@@ -1,14 +1,35 @@
 import { mergeAttributes, Node } from "@tiptap/core";
+import type { PollResult } from "../../routes/app/(authenticated)/documents/[id]/editor.svelte.js";
+
 
 type PollOptions = {
     id: string;
     label: string;
 };
 
-export const pollNode = Node.create({
+type PollExtensionOptions = {
+    subscribeToPoll: (
+        pollId: string,
+        listener: (poll: PollResult) => void,
+    ) => () => void;
+    onVote: (pollId: string, optionId: string) => Promise<void>;
+};
+
+export const pollNode = Node.create<PollExtensionOptions>({
     name: "poll",
     group: "block",
     atom: true,
+    addOptions() {
+        return {
+            subscribeToPoll: () => {
+                throw new Error("pollNode requires subscribeToPoll to be configured.");
+            },
+            onVote: async () => {
+                throw new Error("pollNode requires onVote to be configured.");
+            },
+        };
+    },
+
     addAttributes() {
         return {
             pollId: {
@@ -41,13 +62,29 @@ export const pollNode = Node.create({
         };
     },
 
+
+
     //review this, it's mostly ai generated, and id like a sane person to look it over
     addNodeView() {
+
+        const { subscribeToPoll, onVote } = this.options;
+
         return ({ node }) => {
+
             let currentNode = node;
+
+            const pollId = node.attrs["pollId"];
+            if (typeof pollId !== "string") {
+                throw new Error("Poll node has no poll ID.");
+            }
+
+
+            let latestPoll: PollResult | undefined;
+
             let selectedOptionId: string | null = null;
             let votedOptionId: string | null = null;
             let changingVote = false;
+            let submittingVote = false;
 
             const dom = document.createElement("section");
             dom.className = "poll-node-view";
@@ -58,7 +95,8 @@ export const pollNode = Node.create({
             const legend = document.createElement("legend");
             const status = document.createElement("p");
             status.setAttribute("role", "status");
-
+            const voteError = document.createElement("p");
+            voteError.setAttribute("role", "alert");
             const voteButton = document.createElement("button");
             voteButton.type = "button";
 
@@ -67,7 +105,7 @@ export const pollNode = Node.create({
             changeButton.textContent = "Change vote";
 
             fieldset.append(legend);
-            dom.append(fieldset, status, voteButton, changeButton);
+            dom.append(fieldset, status, voteError, voteButton, changeButton);
 
             // This name groups only the radio buttons in this particular view.
             const radioGroup = `poll-options-${crypto.randomUUID()}`;
@@ -82,8 +120,13 @@ export const pollNode = Node.create({
                 fieldset.hidden = showingVote;
                 voteButton.hidden = showingVote;
                 changeButton.hidden = !showingVote;
-                voteButton.disabled = selectedOptionId === null;
-                voteButton.textContent = votedOptionId === null ? "Vote" : "Save change";
+                fieldset.disabled = submittingVote
+                voteButton.disabled = selectedOptionId === null || submittingVote;
+                voteButton.textContent = submittingVote
+                    ? "Saving..."
+                    : votedOptionId === null
+                        ? "Vote"
+                        : "Save change";
                 status.textContent = showingVote && votedOption ? `Your vote: ${votedOption.label}` : "";
             };
 
@@ -106,17 +149,34 @@ export const pollNode = Node.create({
                         updateControls();
                     });
 
-                    label.append(radio, document.createTextNode(option.label));
+                    const resultOption = latestPoll?.options.find(
+                        (result) => result.optionId === option.id,
+                    );
+                    const totalVotes = resultOption?.totalVotes ?? 0;
+                    label.append(radio, document.createTextNode(`${option.label} (${totalVotes})`));
                     fieldset.append(label);
                 }
             };
 
-            voteButton.addEventListener("click", () => {
-                if (selectedOptionId === null) return;
+            voteButton.addEventListener("click", async () => {
+                const optionId = selectedOptionId;
+                if (optionId === null || submittingVote) return;
 
-                votedOptionId = selectedOptionId;
-                changingVote = false;
+                submittingVote = true;
+                voteError.textContent = "";
                 updateControls();
+
+                try {
+                    await onVote(pollId, optionId);
+                    votedOptionId = optionId;
+                    changingVote = false;
+                } catch (error) {
+                    console.error("Vote submission failed:", error);
+                    voteError.textContent = "Your vote couldn't be saved. Please try again.";
+                } finally {
+                    submittingVote = false;
+                    updateControls();
+                }
             });
 
             changeButton.addEventListener("click", () => {
@@ -126,22 +186,30 @@ export const pollNode = Node.create({
                 updateControls();
             });
 
+            const unsubscribe = subscribeToPoll(pollId, (poll) => {
+                latestPoll = poll;
+                renderOptions();
+            });
+
             renderOptions();
             updateControls();
 
             return {
                 dom,
+                destroy() {
+                    unsubscribe();
+                },
 
                 update(updatedNode) {
                     if (updatedNode.type !== node.type) return false;
 
                     if (updatedNode.attrs["pollId"] !== currentNode.attrs["pollId"]) {
-                        selectedOptionId = null;
-                        votedOptionId = null;
-                        changingVote = false;
+                        return false;
                     }
 
                     currentNode = updatedNode;
+                    // Keep the remaining option validation, rendering, and return true.
+
 
                     const options = getOptions();
                     if (!options.some((option) => option.id === votedOptionId)) {

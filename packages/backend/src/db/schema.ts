@@ -1,4 +1,4 @@
-import { pgTable, uuid, varchar, bytea, char, foreignKey, primaryKey, integer } from "drizzle-orm/pg-core";
+import { pgTable, uuid, varchar, bytea, char, foreignKey, primaryKey } from "drizzle-orm/pg-core";
 
 export const usersTable = pgTable("users", {
     id: uuid().primaryKey().notNull().defaultRandom(),
@@ -30,6 +30,9 @@ export const pollTable = pgTable("polls", {
         .notNull()
         .references(() => documentsTable.id, { onDelete: "cascade" }),
     pollQuestion: varchar({ length: 255 }).notNull(),
+    createdBy: uuid()
+        .notNull()
+        .references(() => usersTable.id),
 });
 
 export const pollOptionTable = pgTable(

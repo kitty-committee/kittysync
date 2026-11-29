@@ -14,7 +14,22 @@
     import { KittySyncEditor } from "./editor.svelte.js";
     import { goto } from "$app/navigation";
     import { resolve } from "$app/paths";
+    import { fetchApi } from "#lib";
     import Fa from "svelte-fa";
+    import { z } from "zod";
+
+    const createdPollSchema = z.object({
+        poll: z.object({
+            id: z.string().uuid(),
+            pollQuestion: z.string(),
+        }),
+        options: z.array(
+            z.object({
+                optionId: z.string(),
+                optionText: z.string(),
+            }),
+        ),
+    });
 
     let { data } = $props();
     let pollFormError = $state<string | null>(null);
@@ -55,20 +70,37 @@
         pollOptionRows = pollOptionRows.filter((option) => option.key !== key);
     }
 
-    function submitPoll(event: SubmitEvent) {
+    async function submitPoll(event: SubmitEvent) {
         event.preventDefault();
 
-        if (
-            insertPoll(
-                pollQuestion,
-                pollOptionRows.map((option) => option.label),
-            )
-        ) {
-            pollDialog.close();
-        }
+        const inserted = await insertPoll(
+            pollQuestion,
+            pollOptionRows.map((option) => option.label),
+        );
+
+        if (inserted) pollDialog.close();
     }
 
-    function insertPoll(questionInput: string, optionLabels: string[]): boolean {
+    async function rollbackCreatedPoll(pollId: string): Promise<false> {
+        try {
+            const response = await fetchApi(`polls/${encodeURIComponent(pollId)}`, {
+                method: "DELETE",
+            });
+
+            if (!response.ok) {
+                throw new Error(`Poll cleanup failed (${response.status}).`);
+            }
+
+            pollFormError = "The poll couldn't be inserted; the unused poll was removed.";
+        } catch (error) {
+            console.error("Poll insertion failed and cleanup did not succeed:", error);
+            pollFormError = "The poll was created but couldn't be added or removed. Please contact support.";
+        }
+
+        return false;
+    }
+
+    async function insertPoll(questionInput: string, optionLabels: string[]): Promise<boolean> {
         pollFormError = null;
 
         if (!editor.ready || !editor.editable) {
@@ -89,15 +121,35 @@
             return false;
         }
 
-        if (typeof globalThis.crypto?.randomUUID !== "function") {
-            pollFormError = "This browser cannot generate poll IDs.";
+        let created: z.infer<typeof createdPollSchema>;
+
+        try {
+            const response = await fetchApi("polls", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    documentId: data.documentId,
+                    pollQuestion: question,
+                    pollOptions: labels,
+                }),
+            });
+
+            if (!response.ok) {
+                pollFormError = "Failed to create the poll. Please try again.";
+                return false;
+            }
+
+            created = createdPollSchema.parse(await response.json());
+        } catch (error) {
+            console.error("Poll creation failed:", error);
+            pollFormError = "An unexpected error prevented the poll from being created.";
             return false;
         }
 
-        const pollId = globalThis.crypto.randomUUID();
-        const options = labels.map((label) => ({
-            id: globalThis.crypto.randomUUID(),
-            label,
+        const pollId = created.poll.id;
+        const options = created.options.map((option) => ({
+            id: option.optionId,
+            label: option.optionText,
         }));
 
         let inserted: boolean;
@@ -113,13 +165,12 @@
                 .run();
         } catch (error) {
             console.error("Poll insertion failed:", error);
-            pollFormError = "An unexpected error prevented the poll from being inserted.";
-            return false;
+            return rollbackCreatedPoll(pollId);
         }
 
         if (!inserted) {
             pollFormError = "The poll couldn't be inserted at the current cursor position.";
-            return false;
+            return rollbackCreatedPoll(pollId);
         }
 
         return true;
