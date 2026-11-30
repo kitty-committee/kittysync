@@ -108,10 +108,10 @@ export const pollNode = Node.create<PollExtensionOptions>({
                 const showingVote = votedOptionId !== null && !changingVote;
                 const votedOption = options.find((option) => option.id === votedOptionId);
 
-                fieldset.hidden = showingVote;
+                fieldset.hidden = false;
                 voteButton.hidden = showingVote;
                 changeButton.hidden = !showingVote;
-                fieldset.disabled = submittingVote;
+                fieldset.disabled = submittingVote || showingVote;
                 voteButton.disabled = selectedOptionId === null || submittingVote;
                 voteButton.textContent = submittingVote ? "Saving..." : votedOptionId === null ? "Vote" : "Save change";
                 status.textContent = showingVote && votedOption ? `Your vote: ${votedOption.label}` : "";
