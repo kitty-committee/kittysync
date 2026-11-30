@@ -1,6 +1,7 @@
 import type { PollResult } from "../../routes/app/(authenticated)/documents/[id]/editor.svelte.js";
-import { mergeAttributes, Node } from "@tiptap/core";
-
+import { mergeAttributes, Node, Extension } from "@tiptap/core";
+import { Plugin } from "@tiptap/pm/state";
+import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 type PollOptions = {
     id: string;
     label: string;
@@ -11,10 +12,260 @@ type PollExtensionOptions = {
     onVote: (pollId: string, optionId: string) => Promise<void>;
 };
 
+function readLine(source: string, start: number) {
+    const newlineIndex = source.indexOf("\n", start);
+    const end = newlineIndex === -1 ? source.length : newlineIndex;
+    const textEnd = end > start && source.charCodeAt(end - 1) === 13 ? end - 1 : end;
+
+    return {
+        text: source.slice(start, textEnd),
+        next: newlineIndex === -1 ? source.length : newlineIndex + 1,
+        hasNewline: newlineIndex !== -1,
+    };
+}
+
+type PollCandidate = {
+    from: number;
+    to: number;
+    question: string;
+    options: string[];
+};
+
+type PollInputDetectorOptions = {
+    onCreatePoll: (
+        question: string,
+        options: string[],
+    ) => Promise<{ pollId: string; options: PollOptions[] }>;
+    onDeletePoll: (pollId: string) => Promise<void>;
+    onConversionError: (message: string) => void;
+};
+
+
+function findCompletedPoll(doc: ProseMirrorNode, cursorPos: number): PollCandidate | null {
+    const $cursor = doc.resolve(cursorPos);
+
+    if ($cursor.depth !== 1 || $cursor.parent.type.name !== "paragraph") return null;
+    if ($cursor.parent.textContent !== ":::") return null;
+
+    const closingFrom = $cursor.before(1);
+    const blocks: Array<{ node: ProseMirrorNode; from: number; to: number }> = [];
+
+    doc.forEach((node, from) => {
+        blocks.push({ node, from, to: from + node.nodeSize });
+    });
+
+    const closingIndex = blocks.findIndex((block) => block.from === closingFrom);
+    if (closingIndex < 2) return null;
+
+    const closingBlock = blocks[closingIndex];
+    if (!closingBlock) return null;
+
+    let headerIndex = closingIndex - 1;
+    let options: string[] = [];
+    const lastBeforeClosing = blocks[headerIndex];
+
+    if (!lastBeforeClosing) return null;
+
+    if (lastBeforeClosing.node.type.name === "bulletList") {
+        let validOptions = true;
+
+        lastBeforeClosing.node.forEach((item) => {
+            if (item.type.name !== "listItem" || item.childCount !== 1) {
+                validOptions = false;
+                return;
+            }
+
+            const paragraph = item.firstChild;
+            if (!paragraph || paragraph.type.name !== "paragraph") {
+                validOptions = false;
+                return;
+            }
+
+            const option = paragraph.textContent.trim();
+            if (!option) {
+                validOptions = false;
+                return;
+            }
+
+            options.push(option);
+        });
+
+        if (!validOptions) return null;
+        headerIndex -= 1;
+    } else {
+        while (headerIndex >= 0) {
+            const block = blocks[headerIndex];
+            if (!block || block.node.type.name !== "paragraph") break;
+
+            const line = block.node.textContent;
+            if (!line.startsWith("- ")) break;
+
+            const option = line.slice(2).trim();
+            if (!option) return null;
+
+            options.unshift(option);
+            headerIndex -= 1;
+        }
+    }
+
+    if (options.length < 2) return null;
+
+    const headerBlock = blocks[headerIndex];
+    if (!headerBlock || headerBlock.node.type.name !== "paragraph") return null;
+
+    const header = headerBlock.node.textContent;
+    const opener = ':::poll "';
+
+    if (!header.startsWith(opener) || !header.endsWith('"')) return null;
+
+    const question = header.slice(opener.length, -1).trim();
+    if (!question || question.includes('"')) return null;
+
+    return {
+        from: headerBlock.from,
+        to: closingBlock.to,
+        question,
+        options,
+    };
+}
+
+export const pollInputDetector = Extension.create<PollInputDetectorOptions>({
+    name: "pollInputDetector",
+
+    addOptions() {
+        return {
+            onCreatePoll: async () => {
+                throw new Error("pollInputDetector requires onCreatePoll to be configured.");
+            },
+            onDeletePoll: async () => {
+                throw new Error("pollInputDetector requires onDeletePoll to be configured.");
+            },
+            onConversionError: () => {
+                throw new Error("pollInputDetector requires onConversionError to be configured.");
+            },
+        };
+    },
+
+
+
+    addProseMirrorPlugins() {
+        const { onCreatePoll, onDeletePoll, onConversionError } = this.options;
+        const editor = this.editor;
+        return [
+            new Plugin({
+                props: {
+                    handleTextInput(view, from, to, text) {
+                        if (!text.endsWith(":")) return false;
+
+                        const tr = view.state.tr.insertText(text, from, to);
+                        const candidate = findCompletedPoll(tr.doc, from + text.length)
+
+                        if (!candidate) return false;
+
+                        const pollBlockType = view.state.schema.nodes["pollBlock"];
+                        if (!pollBlockType) {
+                            throw new Error("The pollblock node is not registered.")
+                        }
+
+
+                        const pendingId = crypto.randomUUID();
+
+                        tr.replaceWith(
+                            candidate.from,
+                            candidate.to,
+                            pollBlockType.create({
+                                question: candidate.question,
+                                options: candidate.options,
+                                pendingId,
+                            }),
+                        );
+
+                        view.dispatch(tr);
+
+                        void (async () => {
+                            let created: Awaited<ReturnType<typeof onCreatePoll>> | undefined;
+
+                            try {
+                                created = await onCreatePoll(candidate.question, candidate.options);
+
+                                if (editor.isDestroyed) {
+                                    throw new Error("Editor was destroyed while creating the poll.");
+                                }
+
+                                const state = editor.state;
+                                const matches: Array<{ position: number; node: ProseMirrorNode }> = [];
+
+                                state.doc.descendants((node, position) => {
+                                    if (
+                                        node.type.name === "pollBlock" &&
+                                        node.attrs["pendingId"] === pendingId
+                                    ) {
+                                        matches.push({ position, node });
+                                    }
+                                });
+
+                                if (matches.length !== 1) {
+                                    throw new Error(`Expected one pending poll block; found ${matches.length}.`);
+                                }
+
+                                const pending = matches[0];
+                                if (!pending) throw new Error("Pending poll block was not found.");
+
+                                const pollType = state.schema.nodes["poll"];
+                                if (!pollType) throw new Error("The poll node is not registered.");
+
+                                const livePoll = pollType.create({
+                                    pollId: created.pollId,
+                                    question: candidate.question,
+                                    options: created.options,
+                                });
+
+                                editor.view.dispatch(
+                                    state.tr.replaceWith(
+                                        pending.position,
+                                        pending.position + pending.node.nodeSize,
+                                        livePoll,
+                                    ),
+                                );
+                            } catch (error: unknown) {
+                                console.error("Failed to create or replace poll:", error);
+
+                                if (!created) {
+                                    onConversionError(
+                                        "Poll creation failed. The poll block was kept in the document.",
+                                    );
+                                    return;
+                                }
+
+                                try {
+                                    await onDeletePoll(created.pollId);
+                                    onConversionError(
+                                        "The poll couldn't be added to the document, so the unused poll was removed.",
+                                    );
+                                } catch (cleanupError: unknown) {
+                                    console.error("Failed to clean up the created poll:", cleanupError);
+                                    onConversionError(
+                                        "The poll was created but couldn't be added or removed. Please contact support.",
+                                    );
+                                }
+                            }
+                        })();
+
+                        return true
+                    }
+                },
+            }),
+        ];
+    },
+});
+
 export const pollNode = Node.create<PollExtensionOptions>({
     name: "poll",
     group: "block",
     atom: true,
+
+
+
     addOptions() {
         return {
             subscribeToPoll: () => {
@@ -58,7 +309,7 @@ export const pollNode = Node.create<PollExtensionOptions>({
         };
     },
 
-    //review this, it's mostly ai generated, and id like a sane person to look it over
+
     addNodeView() {
         const { subscribeToPoll, onVote } = this.options;
 
@@ -247,3 +498,147 @@ export const pollNode = Node.create<PollExtensionOptions>({
         ];
     },
 });
+
+function isPollOptionList(value: unknown): value is string[] {
+    return (
+        Array.isArray(value) &&
+        value.length >= 2 &&
+        value.every((option: unknown) => typeof option === "string" && option.trim().length > 0)
+    );
+}
+
+function parseOptionsAttribute(element: HTMLElement): string[] {
+    const raw = element.getAttribute("data-options");
+    if (raw === null) {
+        throw new Error("Poll block is missing its options.");
+    }
+
+    let parsed: unknown;
+    try {
+        parsed = JSON.parse(raw);
+    } catch {
+        throw new Error("Poll block options are not valid JSON.");
+    }
+
+    if (!isPollOptionList(parsed)) {
+        throw new Error("Poll block options must be a list of at least two non-empty strings.");
+    }
+
+    return parsed;
+}
+
+export const pollBlockNode = Node.create({
+    name: "pollBlock",
+    group: "block",
+    atom: true,
+    markdownTokenName: "pollBlock",
+    markdownTokenizer: {
+        name: "pollBlock",
+        level: "block",
+        start: ":::poll",
+        tokenize(src) {
+
+            // Match ==text== at the start of src
+            const header = readLine(src, 0)
+            const opener = ':::poll "'
+
+            if (!header.hasNewline || !header.text.startsWith(opener) || !header.text.endsWith('"')) {
+                return undefined;
+            }
+
+            const question = header.text.slice(opener.length, - 1).trim()
+            if (!question || question.includes('"')) return undefined;
+
+            const options: string[] = []
+            let cursor = header.next;
+
+            while (cursor < src.length) {
+                const line = readLine(src, cursor)
+
+                if (line.text === ":::") {
+                    if (options.length < 2) return undefined;
+
+
+                    return {
+                        type: "pollBlock",
+                        raw: src.slice(0, line.next),
+                        question,
+                        options,
+                    };
+                }
+
+                if (!line.text.startsWith("- ")) return undefined;
+
+                const option = line.text.slice(2).trim();
+                if (!option) return undefined;
+                options.push(option);
+                if (!line.hasNewline) return undefined;
+                cursor = line.next
+            }
+            return undefined
+        },
+
+    },
+
+    addAttributes() {
+        return {
+            question: {
+                default: "",
+                parseHTML: (element) => element.getAttribute("data-question"),
+                renderHTML: (attributes) => {
+                    return {
+                        "data-question": attributes["question"],
+                    };
+                },
+            },
+            options: {
+                default: [],
+                parseHTML: parseOptionsAttribute,
+                renderHTML: (attributes) => {
+                    return {
+                        "data-options": JSON.stringify(attributes["options"]),
+                    };
+                },
+            },
+
+            pendingId: {
+                default: null,
+                rendered: false,
+            },
+
+
+        };
+    },
+
+    parseMarkdown(token) {
+        const question: unknown = token['question'];
+        const options: unknown = token['options'];
+
+        if (
+            typeof question !== "string" ||
+            !Array.isArray(options) ||
+            !options.every((option): option is string => typeof option === "string")
+        ) {
+            throw new Error("Invalid pollBlock Markdown token.");
+        }
+
+        return {
+            type: "pollBlock",
+            attrs: { question, options },
+        };
+    },
+
+    // eslint-disable-next-line @typescript-eslint/naming-convention
+    renderHTML({ node, HTMLAttributes }) {
+        const options = node.attrs["options"] as string[];
+
+        return [
+            "section",
+            mergeAttributes(HTMLAttributes, { "data-type": "poll-block" }),
+            ["p", {}, node.attrs["question"]],
+            ["ul", {}, ...options.map((option) => ["li", {}, option])],
+        ];
+    },
+
+
+})

@@ -14,7 +14,7 @@ import {
     type AwarenessState,
     type UserDb,
 } from "@kittysync/common";
-import { pollNode } from "../../../../../lib/tiptap-extensions/poll-extension";
+import { pollNode, pollBlockNode, pollInputDetector } from "../../../../../lib/tiptap-extensions/poll-extension";
 import { CollaborationCaret } from "@tiptap/extension-collaboration-caret";
 import { Collaboration } from "@tiptap/extension-collaboration";
 import { SvelteMap, SvelteSet } from "svelte/reactivity";
@@ -54,8 +54,22 @@ const pollUpdateSchema = z.object({
     poll: pollSchema,
 });
 
+
 const voteResponseSchema = z.object({
     poll: pollSchema,
+});
+
+const createdPollSchema = z.object({
+    poll: z.object({
+        id: z.string().uuid(),
+        pollQuestion: z.string(),
+    }),
+    options: z.array(
+        z.object({
+            optionId: z.string(),
+            optionText: z.string(),
+        }),
+    ),
 });
 
 const pollResponseSchema = z.array(pollSchema);
@@ -73,6 +87,7 @@ export class KittySyncEditor {
     public editable = $state(false);
     private readonly user: UserDb;
     public ready = $derived(this.connected && this.loaded);
+    public pollConversionError: string | null = $state(null);
 
     public constructor(options: { user: UserDb; editing: boolean }) {
         this.editable = options.editing;
@@ -143,6 +158,36 @@ export class KittySyncEditor {
         }
     };
 
+    private createPoll = async (
+        documentId: string,
+        question: string,
+        options: string[],
+    ): Promise<{ pollId: string; options: { id: string; label: string }[] }> => {
+        const response = await fetchApi("polls", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                documentId,
+                pollQuestion: question,
+                pollOptions: options,
+            }),
+        });
+
+        if (!response.ok) {
+            throw new Error(`Failed to create poll (${response.status}).`);
+        }
+
+        const created = createdPollSchema.parse(await response.json());
+
+        return {
+            pollId: created.poll.id,
+            options: created.options.map((option) => ({
+                id: option.optionId,
+                label: option.optionText,
+            })),
+        };
+    };
+
     private submitPollVote = async (pollId: string, optionId: string): Promise<void> => {
         const response = await fetchApi(`polls/${encodeURIComponent(pollId)}/vote`, {
             method: "PUT",
@@ -156,6 +201,16 @@ export class KittySyncEditor {
 
         const result = voteResponseSchema.parse(await response.json());
         this.publishPoll(result.poll);
+    };
+
+    private deletePoll = async (pollId: string): Promise<void> => {
+        const response = await fetchApi(`polls/${encodeURIComponent(pollId)}`, {
+            method: "DELETE",
+        });
+
+        if (!response.ok) {
+            throw new Error(`Failed to clean up poll (${response.status}).`);
+        }
     };
 
     private refreshPollData = async (pollId: string) => {
@@ -189,7 +244,7 @@ export class KittySyncEditor {
             untrack(() => {
                 const ydoc = new Y.Doc();
                 const provider = this.createProvider(document, ydoc);
-                const editor = this.createEditor(element, ydoc);
+                const editor = this.createEditor(element, ydoc, document);
 
                 // do not add listeners on the provider or editor here,
                 // do them in their coresponding create functions
@@ -215,7 +270,7 @@ export class KittySyncEditor {
             });
     };
 
-    private createEditor = (element: Element, ydoc: Y.Doc): Editor => {
+    private createEditor = (element: Element, ydoc: Y.Doc, documentID: string,): Editor => {
         this._editor = new Editor({
             editable: this.editable,
             element: element,
@@ -226,6 +281,17 @@ export class KittySyncEditor {
                 pollNode.configure({
                     subscribeToPoll: this.subscribeToPoll,
                     onVote: this.submitPollVote,
+                }),
+                pollBlockNode,
+                pollInputDetector.configure({
+                    onCreatePoll: (question, options) => {
+                        this.pollConversionError = null;
+                        return this.createPoll(documentID, question, options);
+                    },
+                    onDeletePoll: this.deletePoll,
+                    onConversionError: (message) => {
+                        this.pollConversionError = message;
+                    },
                 }),
                 CollaborationCaret.configure({
                     provider: this.provider,

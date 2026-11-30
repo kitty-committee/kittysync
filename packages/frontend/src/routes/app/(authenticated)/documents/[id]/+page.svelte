@@ -12,6 +12,7 @@
     } from "@fortawesome/free-solid-svg-icons";
     import { faFileLines } from "@fortawesome/free-regular-svg-icons";
     import { KittySyncEditor } from "./editor.svelte.js";
+
     import { goto } from "$app/navigation";
     import { resolve } from "$app/paths";
     import { fetchApi } from "#lib";
@@ -218,6 +219,10 @@
 
 {#if editor.error}
     <p role="alert">{editor.error}</p>
+{/if}
+
+{#if editor.pollConversionError}
+    <p role="alert">{editor.pollConversionError}</p>
 {/if}
 
 <hr />
