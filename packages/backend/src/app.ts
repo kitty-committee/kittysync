@@ -157,6 +157,7 @@ export async function createApp() {
         document?.broadcastStateless(
             JSON.stringify({
                 type: parsed.data.type,
+                documentId: parsed.data.documentId,
                 pollId: parsed.data.pollId,
                 poll: parsed.data.poll,
             }),
