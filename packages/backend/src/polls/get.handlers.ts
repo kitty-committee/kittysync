@@ -1,6 +1,6 @@
 import { pollTable, pollOptionTable, pollVoteTable } from "../db/schema.ts";
 import { type FastifyReply, type FastifyRequest } from "fastify";
-import { count, eq, inArray } from "drizzle-orm";
+import { and, count, eq, inArray } from "drizzle-orm";
 import { db } from "../app.ts";
 import { z } from "zod/v3";
 import "dotenv/config";
@@ -50,6 +50,11 @@ export async function getPollHandler(
 ) {
     const { id, documentId } = request.params;
 
+    if (!request.user) {
+        reply.code(401).send({ error: "Unauthorized" });
+        return;
+    }
+
     if (id === undefined && documentId === undefined) {
         reply.code(400).send({ error: "Provide a poll ID or document ID." });
         return;
@@ -75,8 +80,30 @@ export async function getPollHandler(
             reply.code(404).send({ error: "Poll not found." });
             return;
         }
+        const userVotes =
+            polls.length === 0
+                ? []
+                : await db
+                      .select({
+                          pollId: pollVoteTable.pollId,
+                          optionId: pollVoteTable.optionId,
+                      })
+                      .from(pollVoteTable)
+                      .where(
+                          and(
+                              eq(pollVoteTable.userId, request.user.id),
+                              inArray(
+                                  pollVoteTable.pollId,
+                                  polls.map((poll) => poll.id),
+                              ),
+                          ),
+                      );
 
-        reply.code(200).send(polls);
+        const pollsWithMyVote = polls.map((poll) => ({
+            ...poll,
+            myOptionId: userVotes.find((vote) => vote.pollId === poll.id)?.optionId ?? null,
+        }));
+        reply.code(200).send(pollsWithMyVote);
     } catch (error) {
         console.error("Error fetching polls:", error);
         reply.code(500).send({ error: "Internal Server Error" });

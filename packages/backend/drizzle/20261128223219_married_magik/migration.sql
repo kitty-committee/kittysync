@@ -1,2 +1,0 @@
-ALTER TABLE "poll_votes" ALTER COLUMN "optionId" SET DATA TYPE varchar(255) USING "optionId"::varchar(255);--> statement-breakpoint
-ALTER TABLE "poll_votes" ALTER COLUMN "userId" SET DATA TYPE uuid USING "userId"::uuid;

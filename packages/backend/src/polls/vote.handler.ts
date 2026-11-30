@@ -1,6 +1,7 @@
 import { pollOptionTable, pollTable, pollVoteTable } from "../db/schema.ts";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { POLL_UPDATE_CHANNEL } from "./poll-updates.ts";
+import { getPolls } from "./get.handlers.ts";
 import { and, eq } from "drizzle-orm";
 import { redis } from "../app.ts";
 import { db } from "../app.ts";
@@ -69,6 +70,7 @@ export async function votePollHandler(request: VoteRequest, reply: FastifyReply)
         }
 
         const vote = await votePoll(pollId, optionId, request.user.id);
+        const [updatedPoll] = await getPolls({ by: "poll", id: pollId });
         let realtimeUpdateSent = true;
 
         try {
@@ -78,6 +80,7 @@ export async function votePollHandler(request: VoteRequest, reply: FastifyReply)
                     type: "poll-updated",
                     documentId: poll.documentId,
                     pollId,
+                    poll: updatedPoll,
                 }),
             );
 
@@ -90,7 +93,7 @@ export async function votePollHandler(request: VoteRequest, reply: FastifyReply)
             request.log.error({ err: error, pollId }, "Poll vote saved, but publishing the realtime update failed");
         }
 
-        return reply.code(200).send({ vote, realtimeUpdateSent });
+        return reply.code(200).send({ vote, poll: updatedPoll, realtimeUpdateSent });
     } catch (error) {
         console.error("Error voting on poll:", error);
         return reply.code(500).send({ error: "Internal Server Error" });

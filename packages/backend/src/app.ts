@@ -158,6 +158,7 @@ export async function createApp() {
             JSON.stringify({
                 type: parsed.data.type,
                 pollId: parsed.data.pollId,
+                poll: parsed.data.poll,
             }),
         );
     });

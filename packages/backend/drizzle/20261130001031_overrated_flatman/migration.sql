@@ -1,7 +1,7 @@
 CREATE TABLE "poll_options" (
 	"pollId" uuid,
 	"optionText" varchar(255) NOT NULL,
-	"optionId" uuid,
+	"optionId" varchar(255),
 	CONSTRAINT "poll_options_pkey" PRIMARY KEY("pollId","optionId")
 );
 --> statement-breakpoint
@@ -13,12 +13,12 @@ CREATE TABLE "polls" (
 --> statement-breakpoint
 CREATE TABLE "poll_votes" (
 	"pollId" uuid,
-	"optionId" uuid NOT NULL,
+	"optionId" varchar(255) NOT NULL,
 	"userId" uuid,
 	CONSTRAINT "poll_votes_pkey" PRIMARY KEY("pollId","userId")
 );
 --> statement-breakpoint
-ALTER TABLE "documents" DROP COLUMN "content";--> statement-breakpoint
+ALTER TABLE "documents" DROP COLUMN IF EXISTS "content";
 ALTER TABLE "poll_options" ADD CONSTRAINT "poll_options_pollId_polls_id_fkey" FOREIGN KEY ("pollId") REFERENCES "polls"("id") ON DELETE CASCADE;--> statement-breakpoint
 ALTER TABLE "polls" ADD CONSTRAINT "polls_documentId_documents_id_fkey" FOREIGN KEY ("documentId") REFERENCES "documents"("id") ON DELETE CASCADE;--> statement-breakpoint
 ALTER TABLE "poll_votes" ADD CONSTRAINT "poll_votes_pollId_polls_id_fkey" FOREIGN KEY ("pollId") REFERENCES "polls"("id") ON DELETE CASCADE;--> statement-breakpoint

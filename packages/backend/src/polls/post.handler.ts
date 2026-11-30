@@ -3,7 +3,6 @@ import { pollOptionTable, pollTable } from "../db/schema.ts";
 import { db } from "../app.ts";
 import "dotenv/config";
 
-
 export async function insertPoll(documentId: string, pollQuestion: string, pollOptions: string[]) {
     return db.transaction(async (tx) => {
         const [poll] = await tx.insert(pollTable).values({ documentId, pollQuestion }).returning();

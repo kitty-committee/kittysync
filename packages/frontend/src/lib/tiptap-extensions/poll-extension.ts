@@ -1,6 +1,5 @@
-import { mergeAttributes, Node } from "@tiptap/core";
 import type { PollResult } from "../../routes/app/(authenticated)/documents/[id]/editor.svelte.js";
-
+import { mergeAttributes, Node } from "@tiptap/core";
 
 type PollOptions = {
     id: string;
@@ -8,10 +7,7 @@ type PollOptions = {
 };
 
 type PollExtensionOptions = {
-    subscribeToPoll: (
-        pollId: string,
-        listener: (poll: PollResult) => void,
-    ) => () => void;
+    subscribeToPoll: (pollId: string, listener: (poll: PollResult) => void) => () => void;
     onVote: (pollId: string, optionId: string) => Promise<void>;
 };
 
@@ -62,22 +58,17 @@ export const pollNode = Node.create<PollExtensionOptions>({
         };
     },
 
-
-
     //review this, it's mostly ai generated, and id like a sane person to look it over
     addNodeView() {
-
         const { subscribeToPoll, onVote } = this.options;
 
         return ({ node }) => {
-
             let currentNode = node;
 
             const pollId = node.attrs["pollId"];
             if (typeof pollId !== "string") {
                 throw new Error("Poll node has no poll ID.");
             }
-
 
             let latestPoll: PollResult | undefined;
 
@@ -120,13 +111,9 @@ export const pollNode = Node.create<PollExtensionOptions>({
                 fieldset.hidden = showingVote;
                 voteButton.hidden = showingVote;
                 changeButton.hidden = !showingVote;
-                fieldset.disabled = submittingVote
+                fieldset.disabled = submittingVote;
                 voteButton.disabled = selectedOptionId === null || submittingVote;
-                voteButton.textContent = submittingVote
-                    ? "Saving..."
-                    : votedOptionId === null
-                        ? "Vote"
-                        : "Save change";
+                voteButton.textContent = submittingVote ? "Saving..." : votedOptionId === null ? "Vote" : "Save change";
                 status.textContent = showingVote && votedOption ? `Your vote: ${votedOption.label}` : "";
             };
 
@@ -149,9 +136,7 @@ export const pollNode = Node.create<PollExtensionOptions>({
                         updateControls();
                     });
 
-                    const resultOption = latestPoll?.options.find(
-                        (result) => result.optionId === option.id,
-                    );
+                    const resultOption = latestPoll?.options.find((result) => result.optionId === option.id);
                     const totalVotes = resultOption?.totalVotes ?? 0;
                     label.append(radio, document.createTextNode(`${option.label} (${totalVotes})`));
                     fieldset.append(label);
@@ -188,7 +173,15 @@ export const pollNode = Node.create<PollExtensionOptions>({
 
             const unsubscribe = subscribeToPoll(pollId, (poll) => {
                 latestPoll = poll;
+
+                if (poll.myOptionId !== undefined) {
+                    votedOptionId = poll.myOptionId;
+                    selectedOptionId = poll.myOptionId;
+                    changingVote = false;
+                }
+
                 renderOptions();
+                updateControls();
             });
 
             renderOptions();
@@ -209,7 +202,6 @@ export const pollNode = Node.create<PollExtensionOptions>({
 
                     currentNode = updatedNode;
                     // Keep the remaining option validation, rendering, and return true.
-
 
                     const options = getOptions();
                     if (!options.some((option) => option.id === votedOptionId)) {

@@ -17,30 +17,26 @@ import {
 import { pollNode } from "../../../../../lib/tiptap-extensions/poll-extension";
 import { CollaborationCaret } from "@tiptap/extension-collaboration-caret";
 import { Collaboration } from "@tiptap/extension-collaboration";
+import { SvelteMap, SvelteSet } from "svelte/reactivity";
 import type { Attachment } from "svelte/attachments";
 import StarterKit from "@tiptap/starter-kit";
 import { Markdown } from "@tiptap/markdown";
+import { error } from "@sveltejs/kit";
 import { Editor } from "@tiptap/core";
 import { untrack } from "svelte";
+import { fetchApi } from "#lib";
 import { z } from "zod";
-import { SvelteMap, SvelteSet } from "svelte/reactivity";
-import { fetchApi } from "#lib"
-import { error } from "@sveltejs/kit";
 
 export type EditorPeer = {
     clientId: number;
     name: string;
 };
 
-const pollUpdateSchema = z.object({
-    type: z.literal("poll-updated"),
-    pollId: z.string().uuid(),
-});
-
 const pollSchema = z.object({
     id: z.string().uuid(),
     documentId: z.string().uuid(),
     pollQuestion: z.string(),
+    myOptionId: z.string().nullable().optional(),
     options: z.array(
         z.object({
             pollId: z.string().uuid(),
@@ -51,11 +47,19 @@ const pollSchema = z.object({
     ),
 });
 
+const pollUpdateSchema = z.object({
+    type: z.literal("poll-updated"),
+    documentId: z.string().uuid(),
+    pollId: z.string().uuid(),
+    poll: pollSchema,
+});
+
+const voteResponseSchema = z.object({
+    poll: pollSchema,
+});
+
 const pollResponseSchema = z.array(pollSchema);
 export type PollResult = z.infer<typeof pollSchema>;
-
-
-
 
 export class KittySyncEditor {
     private _provider: HocuspocusProvider | null;
@@ -69,8 +73,6 @@ export class KittySyncEditor {
     public editable = $state(false);
     private readonly user: UserDb;
     public ready = $derived(this.connected && this.loaded);
-
-
 
     public constructor(options: { user: UserDb; editing: boolean }) {
         this.editable = options.editing;
@@ -106,16 +108,15 @@ export class KittySyncEditor {
             return;
         }
 
-        void this.refreshPollData(parsedMessage.data.pollId).catch((error: unknown) => {
-            console.error("Failed to refresh poll data after update:", error);
-        });
+        if (parsedMessage.data.poll.id !== parsedMessage.data.pollId) {
+            console.error("Poll update message IDs do not match.");
+            return;
+        }
 
+        this.publishPoll(parsedMessage.data.poll);
     };
 
-    public subscribeToPoll = (
-        pollId: string,
-        listener: (poll: PollResult) => void,
-    ): (() => void) => {
+    public subscribeToPoll = (pollId: string, listener: (poll: PollResult) => void): (() => void) => {
         let listeners = this.pollSubscribers.get(pollId);
 
         if (!listeners) {
@@ -142,10 +143,7 @@ export class KittySyncEditor {
         }
     };
 
-    private submitPollVote = async (
-        pollId: string,
-        optionId: string,
-    ): Promise<void> => {
+    private submitPollVote = async (pollId: string, optionId: string): Promise<void> => {
         const response = await fetchApi(`polls/${encodeURIComponent(pollId)}/vote`, {
             method: "PUT",
             headers: { "Content-Type": "application/json" },
@@ -156,11 +154,8 @@ export class KittySyncEditor {
             throw new Error(`Failed to submit vote (${response.status}).`);
         }
 
-        try {
-            await this.refreshPollData(pollId);
-        } catch (error) {
-            console.error("Vote was saved, but poll results could not be refreshed:", error);
-        }
+        const result = voteResponseSchema.parse(await response.json());
+        this.publishPoll(result.poll);
     };
 
     private refreshPollData = async (pollId: string) => {
@@ -174,12 +169,10 @@ export class KittySyncEditor {
         if (!poll) throw new Error("Poll refresh returned no poll.");
 
         this.publishPoll(poll);
-    }
+    };
 
     private refreshDocumentPolls = async (documentId: string) => {
-        const response = await fetchApi(
-            `documents/${encodeURIComponent(documentId)}/polls`,
-        );
+        const response = await fetchApi(`documents/${encodeURIComponent(documentId)}/polls`);
 
         if (!response.ok) {
             throw new Error(`Failed to load document polls (${response.status}).`);
@@ -246,7 +239,6 @@ export class KittySyncEditor {
     };
 
     private createProvider = (document: string, ydoc: Y.Doc): HocuspocusProvider => {
-
         let initialSyncComplete = false;
 
         const loadPolls = () => {
@@ -284,8 +276,6 @@ export class KittySyncEditor {
         this._provider.on("stateless", this.onstateless);
         return this._provider;
     };
-
-
 
     private onsynced = () => {
         this.loaded = true;

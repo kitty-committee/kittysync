@@ -1,7 +1,7 @@
 {
     "version": "8",
     "dialect": "postgres",
-    "id": "f8b6260b-d310-4d1c-ac11-e1d872a3aaf3",
+    "id": "0a8d2f1f-6fdb-45ac-b9e0-a4ece8ca6966",
     "prevIds": ["1cd61cef-0841-4f9b-bb75-46cec14c5c04"],
     "ddl": [
         {
@@ -113,7 +113,7 @@
             "table": "poll_options"
         },
         {
-            "type": "uuid",
+            "type": "varchar(255)",
             "typeSchema": null,
             "notNull": true,
             "dimensions": 0,
@@ -178,7 +178,7 @@
             "table": "poll_votes"
         },
         {
-            "type": "uuid",
+            "type": "varchar(255)",
             "typeSchema": null,
             "notNull": true,
             "dimensions": 0,
