@@ -3,4 +3,7 @@ packages:
 allowBuilds:
     bcrypt: true
     esbuild: true
-    msgpackr-extract: set this to true or false
+    msgpackr-extract: true
+permissions:
+  drizzle-kit:
+    skills: true

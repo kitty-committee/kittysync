@@ -11,6 +11,7 @@ import type { fetchPayload, storePayload } from "@hocuspocus/server";
 import { Redis as HocusRedis } from "@hocuspocus/extension-redis";
 import { getDocuments } from "../documents/get.handler.ts";
 import { Database } from "@hocuspocus/extension-database";
+import type { AgentHandler } from "../agent/handler.ts";
 import { store as dbStore } from "./database/store.ts";
 import { fetch as dbFetch } from "./database/fetch.ts";
 import { Logger } from "@hocuspocus/extension-logger";
@@ -19,8 +20,13 @@ import { type WebSocket } from "@fastify/websocket";
 import { Hocuspocus } from "@hocuspocus/server";
 import { authenticationHook } from "../util.ts";
 import type { DatabaseClient } from "../app.ts";
+import type { Queue } from "bullmq";
 import Fastify from "fastify";
 import * as z from "zod";
+import * as Y from "yjs";
+
+/** The amount of time of inactivity for AI jobs to be scheduled */
+const IDLE_MS = 10_000;
 
 // Grrrrrrr
 // Had to do this to get around some annoying type problems in @hocuspocus/server
@@ -32,82 +38,10 @@ type ClientConnection = ReturnType<Hocuspocus["handleConnection"]>;
 /** Maps sockets to client connections */
 const clientConnections: Map<WebSocket, ClientConnection> = new Map<WebSocket, ClientConnection>();
 
-/**
- * Register collaboration plugin
- * @param app Fastify instance
- */
-export function register(app: Fastify.FastifyInstance) {
-    app.get(
-        "/api/collaboration",
-        { preHandler: authenticationHook, websocket: true },
-        (socket: WebSocket, req: Fastify.FastifyRequest) => {
-            socket.binaryType = "arraybuffer";
+/** Maps documents to their idle timer */
+const idleTimers = new Map<string, NodeJS.Timeout>();
 
-            // Convert the fastify request to a vanilla request type accepted by Hocuspocus,
-            // making sure to include vital information (URL, headers, cookies, etc...)
-            const headers = new Headers();
-            for (const [name, value] of Object.entries(req.headers)) {
-                if (typeof value === "string") headers.set(name, value);
-                else if (Array.isArray(value)) headers.set(name, value.join(", "));
-            }
-
-            const request = new Request(new URL(req.url, `http://${req.headers.host ?? "localhost"}`), {
-                method: req.method,
-                headers,
-            });
-
-            socket.onmessage = (event) => {
-                const conn = clientConnections.get(event.target);
-
-                if (conn !== undefined) {
-                    if (event.data instanceof ArrayBuffer) {
-                        conn.handleMessage(new Uint8Array(event.data));
-                    } else {
-                        event.target.close(SOCKET_ERROR_UNSUPPORTED_MESSAGE, "String messages not supported");
-                    }
-                } else {
-                    event.target.close(SOCKET_ERROR_UNBOUND_CONNECTION, "Client connection does not exist!");
-                    console.error("Client websocket connection could not be linked to a hocuspocus connection!");
-                }
-            };
-
-            socket.onclose = (event) => {
-                const conn = clientConnections.get(event.target);
-
-                if (conn !== undefined) {
-                    conn.handleClose(event);
-                    clientConnections.delete(event.target);
-                } else {
-                    event.target.close(SOCKET_ERROR_UNBOUND_CONNECTION, "Client connection does not exist!");
-                    console.error("Client websocket connection could not be linked to a hocuspocus connection!");
-                }
-            };
-
-            socket.on("pong", () => {
-                const conn = clientConnections.get(socket);
-
-                if (conn !== undefined) {
-                    conn.touch();
-                } else {
-                    socket.close(SOCKET_ERROR_UNBOUND_CONNECTION, "Client connection does not exist!");
-                    console.error("Client websocket connection could not be linked to a hocuspocus connection!");
-                }
-            });
-
-            // Pass the raw request to hocuspocus to handle
-
-            const clientConnection: ClientConnection = app.hocuspocus.handleConnection(socket, request, {
-                user: req.user!,
-            });
-
-            clientConnections.set(socket, clientConnection);
-
-            return;
-        },
-    );
-}
-
-export function createHocuspocus(db: DatabaseClient): Hocuspocus<{ user: UserDb }> {
+export function createHocuspocus(db: DatabaseClient, agents: AgentHandler): Hocuspocus<{ user: UserDb }> {
     return new Hocuspocus<{ user: UserDb }>({
         extensions: [
             new Logger(),
@@ -188,5 +122,99 @@ export function createHocuspocus(db: DatabaseClient): Hocuspocus<{ user: UserDb 
                 }
             }
         },
+
+        // eslint-disable-next-line @typescript-eslint/require-await
+        async onChange({ documentName, document }) {
+            // todo: don't schedule agent jobs if the change was made by an agent
+
+            clearTimeout(idleTimers.get(documentName));
+            idleTimers.set(
+                documentName,
+                setTimeout(() => {
+                    void agents.addJob(documentName, document);
+                    idleTimers.delete(documentName);
+                }, IDLE_MS),
+            );
+        },
+
+        // eslint-disable-next-line @typescript-eslint/require-await
+        async afterUnloadDocument({ documentName }) {
+            idleTimers.delete(documentName);
+        },
     });
+}
+
+/**
+ * Register collaboration plugin
+ * @param app Fastify instance
+ */
+export function register(app: Fastify.FastifyInstance) {
+    app.get(
+        "/api/collaboration",
+        { preHandler: authenticationHook, websocket: true },
+        (socket: WebSocket, req: Fastify.FastifyRequest) => {
+            socket.binaryType = "arraybuffer";
+
+            // Convert the fastify request to a vanilla request type accepted by Hocuspocus,
+            // making sure to include vital information (URL, headers, cookies, etc...)
+            const headers = new Headers();
+            for (const [name, value] of Object.entries(req.headers)) {
+                if (typeof value === "string") headers.set(name, value);
+                else if (Array.isArray(value)) headers.set(name, value.join(", "));
+            }
+
+            const request = new Request(new URL(req.url, `http://${req.headers.host ?? "localhost"}`), {
+                method: req.method,
+                headers,
+            });
+
+            socket.onmessage = (event) => {
+                const conn = clientConnections.get(event.target);
+
+                if (conn !== undefined) {
+                    if (event.data instanceof ArrayBuffer) {
+                        conn.handleMessage(new Uint8Array(event.data));
+                    } else {
+                        event.target.close(SOCKET_ERROR_UNSUPPORTED_MESSAGE, "String messages not supported");
+                    }
+                } else {
+                    event.target.close(SOCKET_ERROR_UNBOUND_CONNECTION, "Client connection does not exist!");
+                    console.error("Client websocket connection could not be linked to a hocuspocus connection!");
+                }
+            };
+
+            socket.onclose = (event) => {
+                const conn = clientConnections.get(event.target);
+
+                if (conn !== undefined) {
+                    conn.handleClose(event);
+                    clientConnections.delete(event.target);
+                } else {
+                    event.target.close(SOCKET_ERROR_UNBOUND_CONNECTION, "Client connection does not exist!");
+                    console.error("Client websocket connection could not be linked to a hocuspocus connection!");
+                }
+            };
+
+            socket.on("pong", () => {
+                const conn = clientConnections.get(socket);
+
+                if (conn !== undefined) {
+                    conn.touch();
+                } else {
+                    socket.close(SOCKET_ERROR_UNBOUND_CONNECTION, "Client connection does not exist!");
+                    console.error("Client websocket connection could not be linked to a hocuspocus connection!");
+                }
+            });
+
+            // Pass the raw request to hocuspocus to handle
+
+            const clientConnection: ClientConnection = app.hocuspocus.handleConnection(socket, request, {
+                user: req.user!,
+            });
+
+            clientConnections.set(socket, clientConnection);
+
+            return;
+        },
+    );
 }

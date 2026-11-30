@@ -5,15 +5,14 @@ import { register as registerAuth } from "./auth/auth.routes.ts";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { configuration } from "./configuration.ts";
+import { AgentHandler } from "./agent/handler.ts";
 import { Hocuspocus } from "@hocuspocus/server";
 import type { UserDb } from "@kittysync/common";
 import staticFastify from "@fastify/static";
 import fastifyCookie from "@fastify/cookie";
 import websocket from "@fastify/websocket";
-import { createWorker } from "./worker.ts";
 import { fileURLToPath } from "node:url";
 import { Redis } from "ioredis";
-import { Worker } from "bullmq";
 import Fastify from "fastify";
 import { Pool } from "pg";
 
@@ -22,7 +21,6 @@ export type DatabaseClient = ReturnType<typeof drizzle>;
 declare module "fastify" {
     interface FastifyInstance {
         redis: Redis;
-        worker: Worker;
         db: DatabaseClient;
         tokenProvider: TokenProvider;
         hocuspocus: Hocuspocus<{ user: UserDb }>;
@@ -45,12 +43,11 @@ export async function createApp() {
     await migrate(db, { migrationsFolder: fileURLToPath(new URL("../drizzle", import.meta.url)) });
 
     const redis = new Redis(6379, configuration.redisHost, { maxRetriesPerRequest: null });
-    const hocuspocus = createHocuspocus(db);
-    const worker = createWorker(redis);
+    const agents = new AgentHandler(redis);
+    const hocuspocus = createHocuspocus(db, agents);
 
     app.decorate("db", db);
     app.decorate("redis", redis);
-    app.decorate("worker", worker);
     app.decorate("hocuspocus", hocuspocus);
     app.decorate("tokenProvider", new JwtTokenProvider());
 
@@ -77,7 +74,7 @@ export async function createApp() {
     app.addHook("onClose", async () => {
         hocuspocus.closeConnections();
         hocuspocus.flushPendingStores();
-        await worker.close();
+        await agents.close();
         await redis.quit();
         await pool.end();
     });
