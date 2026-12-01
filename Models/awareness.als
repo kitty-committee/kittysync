@@ -101,7 +101,11 @@ pred userUpdatesMap[u:Update, c: Client , n: Node]{
     // validate schema
     Client.(u.map).user in User
     Client.(u.map).cusor in CusorPlacement
-    // need to deal with rest of validation
+
+    (all clu : awarenessState.(~(u.map)), cln: awarenessState.(~(n.map)) | clu = cln implies clu.user = cln.user )
+
+    // ensure if client removed that it only removes itself 
+    (n.map - u.map) in c -> awarenessState
 
     c.map' = u.map
     n.map' = u.map
@@ -178,4 +182,5 @@ check emptyQueueConsistency for 3 Node, 3 Client, 2 Update, 3 User, 5 CusorPlace
 // check there is no possible non eventually conistent setup
 run {eventually not consistent} for 3 Node, 3 Client, 2 Update, 3 User, 5 CusorPlacement, 5 awarenessState, 1..6 steps
 
+// check instances exist
 run default{}  for 6 but exactly 2 Node, exactly 4 Client
