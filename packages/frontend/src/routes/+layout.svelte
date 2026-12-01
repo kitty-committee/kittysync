@@ -8,7 +8,7 @@
     let { children }: LayoutProps = $props();
 
     onMount(() => {
-        document.documentElement.setAttribute("class", localStorage.getItem("theme") ?? "macchiato");
+        document.documentElement.setAttribute("data-theme", localStorage.getItem("theme") ?? "macchiato");
     });
 </script>
 

@@ -2,7 +2,7 @@
 @use "sass:map";
 
 @each $flavor, $color in catppuccin.$palette {
-    :root.#{$flavor} {
+    :root[data-theme="#{$flavor}"] {
         @each $shade, $value in $color {
             --#{$shade}: #{$value};
         }
