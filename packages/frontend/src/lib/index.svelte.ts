@@ -16,7 +16,7 @@ export function getNavbarHeight() {
         return () => {
             observer.disconnect();
         };
-    })
+    });
 
     return navbarHeight;
 }
