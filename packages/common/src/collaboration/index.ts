@@ -15,5 +15,11 @@ export const awarenessStateSchema = z.object({
     user: userDbSchema,
 });
 
+export interface DocumentDb {
+    id: string,
+    title: string,
+    authorId: string,
+}
+
 export type AwarenessState = z.infer<typeof awarenessStateSchema>;
 export type AwarenessEditorState = z.infer<typeof awarenessEditorStateSchema>;

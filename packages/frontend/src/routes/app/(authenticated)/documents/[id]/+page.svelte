@@ -27,6 +27,10 @@
     let chatVisible = $state(false);
 </script>
 
+<svelte:head>
+    <title>{data.document.title} - KittySync Editor</title>
+</svelte:head>
+
 <!-- top bar -->
 
 <nav>
@@ -39,7 +43,7 @@
                 onclick={() => {
                     goto(resolve("/app/(authenticated)/documents"));
                 }}><Fa class="fa-2x" icon={faFileLines} /></button>
-            <h1>Document Editor</h1>
+            <h1>{data.document.title}</h1>
         </div>
         <!-- connection status box -->
         <div class="connection-status">
@@ -203,7 +207,7 @@
                 width: 100%; ">
             <!-- editor container -->
             <div class="editor-container">
-                <div {@attach editor.attach(data.documentId)} class="view-element"></div>
+                <div {@attach editor.attach(data.document.id)} class="view-element"></div>
             </div>
         </div>
     </div>
