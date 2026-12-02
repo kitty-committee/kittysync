@@ -13,6 +13,7 @@
     } from "@fortawesome/free-solid-svg-icons";
     import { faFileLines } from "@fortawesome/free-regular-svg-icons";
     import { KittySyncEditor } from "./editor.svelte.js";
+    import { slide } from "svelte/transition";
     import ChatBox from "./ChatBox.svelte";
     import { goto } from "$app/navigation";
     import { resolve } from "$app/paths";
@@ -76,6 +77,7 @@
         </button>
         {#if editor.editable}
             <button
+                transition:slide={{ axis: "x" }}
                 class="editor-button"
                 title="Bold"
                 aria-label="Toggle Bold"
@@ -84,6 +86,7 @@
                 }}
                 disabled={!editor.ready}><Fa icon={faBold} /></button>
             <button
+                transition:slide={{ axis: "x" }}
                 class="editor-button"
                 title="Italic"
                 aria-label="Toggle Italic"
@@ -92,6 +95,7 @@
                 }}
                 disabled={!editor.ready}><Fa icon={faItalic} /></button>
             <button
+                transition:slide={{ axis: "x" }}
                 class="editor-button"
                 title="Underline"
                 aria-label="Toggle Underline"
@@ -100,6 +104,7 @@
                 }}
                 disabled={!editor.ready}><Fa icon={faUnderline} /></button>
             <button
+                transition:slide={{ axis: "x" }}
                 class="editor-button"
                 title="Strikethrough"
                 aria-label="Toggle Strikethrough"
@@ -108,6 +113,7 @@
                 }}
                 disabled={!editor.ready}><Fa icon={faStrikethrough} /></button>
             <button
+                transition:slide={{ axis: "x" }}
                 class="editor-button"
                 title="Ordered List"
                 aria-label="Toggle Ordered List"
@@ -116,6 +122,7 @@
                 }}
                 disabled={!editor.ready}><Fa icon={faListOl} /></button>
             <button
+                transition:slide={{ axis: "x" }}
                 class="editor-button"
                 title="Unordered List"
                 aria-label="Toggle Unordered List"
@@ -124,6 +131,7 @@
                 }}
                 disabled={!editor.ready}><Fa icon={faListUl} /></button>
             <button
+                transition:slide={{ axis: "x" }}
                 class="editor-button"
                 title="Heading 1"
                 aria-label="Toggle Heading 1"
@@ -132,6 +140,7 @@
                 }}
                 disabled={!editor.ready}><Fa icon={faHeading} />1</button>
             <button
+                transition:slide={{ axis: "x" }}
                 class="editor-button"
                 title="Heading 2"
                 aria-label="Toggle Heading 2"
@@ -140,6 +149,7 @@
                 }}
                 disabled={!editor.ready}><Fa icon={faHeading} />2</button>
             <button
+                transition:slide={{ axis: "x" }}
                 class="editor-button"
                 title="Heading 3"
                 aria-label="Toggle Heading 3"
@@ -148,6 +158,7 @@
                 }}
                 disabled={!editor.ready}><Fa icon={faHeading} />3</button>
             <button
+                transition:slide={{ axis: "x" }}
                 class="editor-button"
                 title="Heading 4"
                 aria-label="Toggle Heading 4"
@@ -156,6 +167,7 @@
                 }}
                 disabled={!editor.ready}><Fa icon={faHeading} />4</button>
             <button
+                transition:slide={{ axis: "x" }}
                 class="editor-button"
                 title="Heading 5"
                 aria-label="Toggle Heading 5"
@@ -292,7 +304,7 @@
     /* Render the username above the caret */
     :global(.collaboration-carets__label) {
         border-radius: 3px 3px 3px 0;
-        color: #0d0d0d;
+        color: var(--mantle);
         font-size: 12px;
         font-style: normal;
         font-weight: 600;
