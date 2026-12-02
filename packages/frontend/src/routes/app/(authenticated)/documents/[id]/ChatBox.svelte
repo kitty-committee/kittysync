@@ -7,6 +7,8 @@
 
     const messages = $state<string[]>([]);
 
+    let value = $state("");
+
     function sendMessage(message: string) {
         messages.push(message);
     }
@@ -15,6 +17,7 @@
         const area = e.target as HTMLTextAreaElement;
         area.style.height = "auto";
         area.style.height = area.scrollHeight + 5 + "px";
+        area.style.maxHeight = 50 + "vh";
     }
 
     let { visible = $bindable() }: { visible: boolean } = $props();
@@ -52,7 +55,8 @@
                         }
                         cancel();
                     }}>
-                    <textarea class="user-input-message" name="content" id="message-box" oninput={resize}></textarea>
+                    <textarea class="user-input-message" name="content" id="message-box" bind:value oninput={resize}
+                    ></textarea>
                     <button class="user-input-button" type="submit" onclick={() => {}}
                         ><Fa icon={faPaperPlane} />
                     </button>
