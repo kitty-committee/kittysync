@@ -172,6 +172,7 @@
         background-color: var(--base);
         position: fixed;
         padding: 10px;
+        width: 300px;
     }
 
     @media (max-width: 800px) {
