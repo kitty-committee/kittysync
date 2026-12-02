@@ -40,5 +40,9 @@
     "imports": {
         "#lib": "./src/lib/index.js",
         "#lib/*": "./src/lib/*"
+    },
+    "dependencies": {
+        "@catppuccin/palette": "^1.8.0",
+        "sass": "^1.108.2"
     }
 }

@@ -20,5 +20,11 @@ export const awarenessStateSchema = z.object({
 
 export const editorExtensions: Extensions = [StarterKit.configure({ undoRedo: false }), Markdown];
 
+export interface DocumentDb {
+    id: string;
+    title: string;
+    authorId: string;
+}
+
 export type AwarenessState = z.infer<typeof awarenessStateSchema>;
 export type AwarenessEditorState = z.infer<typeof awarenessEditorStateSchema>;

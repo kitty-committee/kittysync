@@ -20,7 +20,7 @@ const env = z
         KITTYSYNC_TOKEN_LIFETIME: z.coerce.number().int().positive().default(86400), // Default to 24 hours if not specified
         KITTYSYNC_AI_BASE_URL: z.url(),
         KITTYSYNC_AI_API_KEY: z.string(),
-        KITTSYNC_AI_MODEL: z.string(),
+        KITTYSYNC_AI_MODEL: z.string(),
     })
     .parse(process.env);
 
@@ -49,6 +49,6 @@ export const configuration = {
     ai: {
         baseUrl: env.KITTYSYNC_AI_BASE_URL,
         apiKey: env.KITTYSYNC_AI_API_KEY,
-        model: env.KITTSYNC_AI_MODEL,
+        model: env.KITTYSYNC_AI_MODEL,
     },
 };

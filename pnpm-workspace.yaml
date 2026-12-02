@@ -1,6 +1,7 @@
 packages:
     - packages/*
 allowBuilds:
+    "@parcel/watcher": true
     bcrypt: true
     esbuild: true
     msgpackr-extract: true
