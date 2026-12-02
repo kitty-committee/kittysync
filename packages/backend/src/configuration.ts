@@ -7,11 +7,10 @@ const envPath = findConfig(".env");
 if (envPath) dotenv.config({ path: envPath });
 
 // Define a schema for the expected environment variables
-const env = await z
+const env = z
     .object({
         KITTYSYNC_APP_DOMAIN: z.hostname(),
         KITTYSYNC_REDIS_HOST: z.hostname(),
-        KITTYSYNC_REDIS_PORT: z.coerce.number().int().positive().default(6379),
         KITTYSYNC_DB_PASSWORD: z.string(),
         KITTYSYNC_DB_HOST: z.hostname(),
         KITTYSYNC_DB_NAME: z.string(),
@@ -19,12 +18,11 @@ const env = await z
         KITTYSYNC_IS_SECURE: z.stringbool(),
         KITTYSYNC_SECRET_KEY: z.string().min(32),
         KITTYSYNC_TOKEN_LIFETIME: z.coerce.number().int().positive().default(86400), // Default to 24 hours if not specified
+        KITTYSYNC_AI_BASE_URL: z.url(),
+        KITTYSYNC_AI_API_KEY: z.string(),
+        KITTSYNC_AI_MODEL: z.string(),
     })
-    .parseAsync(process.env)
-    .catch((err) => {
-        console.error("MISSING REQUIRED CONFIGURATION:", err);
-        process.exit(1);
-    });
+    .parse(process.env);
 
 /**
  * Configuration object containing application settings loaded from environment variables.
@@ -47,11 +45,10 @@ export const configuration = {
         host: env.KITTYSYNC_DB_HOST,
         user: env.KITTYSYNC_DB_USER,
     },
-    /// Redis configuration settings for connecting to the Redis server.
-    redis: {
-        host: env.KITTYSYNC_REDIS_HOST,
-        port: env.KITTYSYNC_REDIS_PORT,
+    /// AI service configuration settings for connecting to the AI service.
+    ai: {
+        baseUrl: env.KITTYSYNC_AI_BASE_URL,
+        apiKey: env.KITTYSYNC_AI_API_KEY,
+        model: env.KITTSYNC_AI_MODEL,
     },
 };
-
-export type Configuration = typeof configuration;

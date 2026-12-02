@@ -1,6 +1,8 @@
+import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { generateText, type JSONContent } from "@tiptap/core";
 import { TiptapTransformer } from "@hocuspocus/transformer";
 import { editorExtensions } from "@kittysync/common";
+import { configuration } from "../configuration.ts";
 import { Job, Queue, Worker } from "bullmq";
 import { createHash } from "node:crypto";
 import { Redis } from "ioredis";
@@ -9,12 +11,20 @@ import * as Y from "yjs";
 const QUEUE_NAME = "ai";
 
 export class AgentHandler {
+    public readonly model: ReturnType<ReturnType<typeof createOpenAICompatible>>;
     private worker: Worker;
     private queue: Queue;
 
     public constructor(private readonly redis: Redis) {
         this.queue = new Queue(QUEUE_NAME, { connection: redis });
         this.worker = new Worker(QUEUE_NAME, this.process, { connection: redis });
+
+        this.model = createOpenAICompatible({
+            name: "llama-swap",
+            baseURL: configuration.ai.baseUrl,
+            apiKey: configuration.ai.apiKey,
+            supportsStructuredOutputs: true,
+        })(configuration.ai.model);
     }
 
     // eslint-disable-next-line @typescript-eslint/require-await
