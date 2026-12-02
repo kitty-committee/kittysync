@@ -15,6 +15,7 @@
     import { KittySyncEditor } from "./editor.svelte.js";
     import ChatBox from "./ChatBox.svelte";
     import { goto } from "$app/navigation";
+    import { getNavbarHeight } from "#lib";
     import { resolve } from "$app/paths";
     import Fa from "svelte-fa";
 
@@ -181,7 +182,7 @@
 {/if}
 
 <!-- editor -->
-<div class="align-vertical-center-row">
+<div class="align-vertical-center-row" style="height: calc(100vh - {getNavbarHeight()}px);">
     <div style="flex-grow: 1;"></div>
     <!-- document editor container -->
     <div class="align-vertical-center-col document">
@@ -244,9 +245,16 @@
     .view-element {
         height: fit-content;
         min-height: 80vh;
+        margin: 0 40px 0 40px;
         border: 1px solid var(--text);
         background-color: var(--base);
         border-radius: 5px;
+    }
+
+    @media (max-width: 600px) {
+        .view-element {
+            margin: 0 10px 0 10px;
+        }
     }
 
     .connection-status {

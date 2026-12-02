@@ -29,9 +29,7 @@
     {#if visible}
         <div class="chatbox-panel" transition:slide={{ axis: "x" }}>
             <!-- ai chatbox container -->
-            <div
-                class="align-vertical-right-col chatbox-container"
-                style:height="calc(100vh - {getNavbarHeight()}px - 20px)">
+            <div class="align-vertical-right-col chatbox-container" style:height="calc(100vh - {getNavbarHeight()}px)">
                 <!-- ai chatbox -->
                 <div class="align-vertical-center-col vertical-scrolling message-chatbox">
                     {#each messages as message, i (i)}
@@ -77,10 +75,7 @@
     .chatbox-panel {
         border-left: 1px solid var(--text);
         background-color: var(--base);
-        position: relative;
-        margin-left: 40px;
         min-width: 300px;
-        padding: 10px;
     }
 
     .user-input-message {
@@ -175,13 +170,19 @@
     .chatbox-container {
         background-color: var(--base);
         position: fixed;
+        padding: 10px;
     }
 
     @media (max-width: 800px) {
         .chatbox-panel {
             position: absolute;
-            border-left: none;
-            margin-left: 0px;
+            border: none;
+            margin: 0px;
+            width: 100%;
+            left: 0px;
+        }
+
+        .chatbox-container {
             width: 100%;
         }
     }
