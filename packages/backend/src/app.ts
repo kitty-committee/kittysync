@@ -23,6 +23,7 @@ declare module "fastify" {
         redis: Redis;
         db: DatabaseClient;
         tokenProvider: TokenProvider;
+        agents: AgentHandler;
         hocuspocus: Hocuspocus<{ user: UserDb }>;
     }
 
@@ -49,6 +50,7 @@ export async function createApp() {
     app.decorate("db", db);
     app.decorate("redis", redis);
     app.decorate("hocuspocus", hocuspocus);
+    app.decorate("agents", agents);
     app.decorate("tokenProvider", new JwtTokenProvider());
 
     await app.register(fastifyCookie);

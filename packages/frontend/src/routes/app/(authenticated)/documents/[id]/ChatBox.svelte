@@ -2,17 +2,14 @@
     import { faPaperPlane, faRobot } from "@fortawesome/free-solid-svg-icons";
     import { slide } from "svelte/transition";
     import { getNavbarHeight } from "#lib";
+    import { Chat } from "@ai-sdk/svelte";
     import { enhance } from "$app/forms";
     import Fa from "svelte-fa";
 
-    const messages = $state<string[]>([]);
+    const chat = new Chat({});
 
     let value = $state("");
     let area = $state<HTMLTextAreaElement>();
-
-    function sendMessage(message: string) {
-        messages.push(message);
-    }
 
     function resize(e: Event) {
         const area = e.target as HTMLTextAreaElement;
@@ -32,9 +29,13 @@
             <div class="align-vertical-right-col chatbox-container" style:height="calc(100vh - {getNavbarHeight()}px)">
                 <!-- ai chatbox -->
                 <div class="align-vertical-center-col vertical-scrolling message-chatbox">
-                    {#each messages as message, i (i)}
+                    {#each chat.messages as message, i (i)}
                         <div class="message">
-                            <div>{message}</div>
+                            {#each message.parts as part, partIndex (partIndex)}
+                                {#if part.type === "text"}
+                                    <div>{part.text}</div>
+                                {/if}
+                            {/each}
                             {#if i % 2 == 0}
                                 <span class="author">You</span>
                             {:else}
@@ -46,13 +47,15 @@
                 <form
                     class="align-vertical-center-row form"
                     method="POST"
-                    use:enhance={async ({ formData, cancel }) => {
-                        sendMessage(formData.get("content")!.toString());
-                        const messageBox = document.getElementById("message-box") as HTMLTextAreaElement | null;
-                        if (messageBox) {
-                            messageBox.value = "";
-                        }
+                    use:enhance={async ({ cancel }) => {
                         cancel();
+                        if (chat.status != "ready") {
+                            return;
+                        }
+                        chat.sendMessage({ text: value });
+                        if (area) {
+                            area.value = "";
+                        }
                         value = "";
                         area!.style.height = "auto";
                     }}>
@@ -63,7 +66,7 @@
                         id="message-box"
                         bind:value
                         oninput={resize}></textarea>
-                    <button class="user-input-button" type="submit" onclick={() => {}}
+                    <button class="user-input-button" type="submit" disabled={chat.status != "ready"}
                         ><Fa icon={faPaperPlane} />
                     </button>
                 </form>
@@ -108,6 +111,15 @@
         display: flex;
         background-color: var(--lavender);
         color: var(--base);
+    }
+
+    .user-input-button:disabled {
+        background-color: var(--surface2);
+        cursor: default;
+    }
+
+    .user-input-button:disabled:hover {
+        background-color: var(--surface2);
     }
 
     .user-input-button:hover {
