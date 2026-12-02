@@ -53,6 +53,7 @@
                             messageBox.value = "";
                         }
                         cancel();
+                        value = "";
                         area!.style.height = "auto";
                     }}>
                     <textarea
