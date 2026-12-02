@@ -8,6 +8,7 @@
     const messages = $state<string[]>([]);
 
     let value = $state("");
+    let area = $state<HTMLTextAreaElement>();
 
     function sendMessage(message: string) {
         messages.push(message);
@@ -54,9 +55,15 @@
                             messageBox.value = "";
                         }
                         cancel();
+                        area!.style.height = "auto";
                     }}>
-                    <textarea class="user-input-message" name="content" id="message-box" bind:value oninput={resize}
-                    ></textarea>
+                    <textarea
+                        bind:this={area}
+                        class="user-input-message"
+                        name="content"
+                        id="message-box"
+                        bind:value
+                        oninput={resize}></textarea>
                     <button class="user-input-button" type="submit" onclick={() => {}}
                         ><Fa icon={faPaperPlane} />
                     </button>
