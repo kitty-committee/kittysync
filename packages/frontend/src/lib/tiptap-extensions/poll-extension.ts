@@ -1,7 +1,7 @@
 import type { PollResult } from "../../routes/app/(authenticated)/documents/[id]/editor.svelte.js";
+import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { mergeAttributes, Node, Extension } from "@tiptap/core";
 import { Plugin } from "@tiptap/pm/state";
-import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 type PollOptions = {
     id: string;
     label: string;
@@ -32,14 +32,10 @@ type PollCandidate = {
 };
 
 type PollInputDetectorOptions = {
-    onCreatePoll: (
-        question: string,
-        options: string[],
-    ) => Promise<{ pollId: string; options: PollOptions[] }>;
+    onCreatePoll: (question: string, options: string[]) => Promise<{ pollId: string; options: PollOptions[] }>;
     onDeletePoll: (pollId: string) => Promise<void>;
     onConversionError: (message: string) => void;
 };
-
 
 function findCompletedPoll(doc: ProseMirrorNode, cursorPos: number): PollCandidate | null {
     const $cursor = doc.resolve(cursorPos);
@@ -61,7 +57,7 @@ function findCompletedPoll(doc: ProseMirrorNode, cursorPos: number): PollCandida
     if (!closingBlock) return null;
 
     let headerIndex = closingIndex - 1;
-    let options: string[] = [];
+    const options: string[] = [];
     const lastBeforeClosing = blocks[headerIndex];
 
     if (!lastBeforeClosing) return null;
@@ -146,8 +142,6 @@ export const pollInputDetector = Extension.create<PollInputDetectorOptions>({
         };
     },
 
-
-
     addProseMirrorPlugins() {
         const { onCreatePoll, onDeletePoll, onConversionError } = this.options;
         const editor = this.editor;
@@ -158,15 +152,14 @@ export const pollInputDetector = Extension.create<PollInputDetectorOptions>({
                         if (!text.endsWith(":")) return false;
 
                         const tr = view.state.tr.insertText(text, from, to);
-                        const candidate = findCompletedPoll(tr.doc, from + text.length)
+                        const candidate = findCompletedPoll(tr.doc, from + text.length);
 
                         if (!candidate) return false;
 
                         const pollBlockType = view.state.schema.nodes["pollBlock"];
                         if (!pollBlockType) {
-                            throw new Error("The pollblock node is not registered.")
+                            throw new Error("The pollblock node is not registered.");
                         }
-
 
                         const pendingId = crypto.randomUUID();
 
@@ -196,10 +189,7 @@ export const pollInputDetector = Extension.create<PollInputDetectorOptions>({
                                 const matches: Array<{ position: number; node: ProseMirrorNode }> = [];
 
                                 state.doc.descendants((node, position) => {
-                                    if (
-                                        node.type.name === "pollBlock" &&
-                                        node.attrs["pendingId"] === pendingId
-                                    ) {
+                                    if (node.type.name === "pollBlock" && node.attrs["pendingId"] === pendingId) {
                                         matches.push({ position, node });
                                     }
                                 });
@@ -231,9 +221,7 @@ export const pollInputDetector = Extension.create<PollInputDetectorOptions>({
                                 console.error("Failed to create or replace poll:", error);
 
                                 if (!created) {
-                                    onConversionError(
-                                        "Poll creation failed. The poll block was kept in the document.",
-                                    );
+                                    onConversionError("Poll creation failed. The poll block was kept in the document.");
                                     return;
                                 }
 
@@ -251,8 +239,8 @@ export const pollInputDetector = Extension.create<PollInputDetectorOptions>({
                             }
                         })();
 
-                        return true
-                    }
+                        return true;
+                    },
                 },
             }),
         ];
@@ -263,8 +251,6 @@ export const pollNode = Node.create<PollExtensionOptions>({
     name: "poll",
     group: "block",
     atom: true,
-
-
 
     addOptions() {
         return {
@@ -308,7 +294,6 @@ export const pollNode = Node.create<PollExtensionOptions>({
             },
         };
     },
-
 
     addNodeView() {
         const { subscribeToPoll, onVote } = this.options;
@@ -537,27 +522,25 @@ export const pollBlockNode = Node.create({
         level: "block",
         start: ":::poll",
         tokenize(src) {
-
             // Match ==text== at the start of src
-            const header = readLine(src, 0)
-            const opener = ':::poll "'
+            const header = readLine(src, 0);
+            const opener = ':::poll "';
 
             if (!header.hasNewline || !header.text.startsWith(opener) || !header.text.endsWith('"')) {
                 return undefined;
             }
 
-            const question = header.text.slice(opener.length, - 1).trim()
+            const question = header.text.slice(opener.length, -1).trim();
             if (!question || question.includes('"')) return undefined;
 
-            const options: string[] = []
+            const options: string[] = [];
             let cursor = header.next;
 
             while (cursor < src.length) {
-                const line = readLine(src, cursor)
+                const line = readLine(src, cursor);
 
                 if (line.text === ":::") {
                     if (options.length < 2) return undefined;
-
 
                     return {
                         type: "pollBlock",
@@ -573,11 +556,10 @@ export const pollBlockNode = Node.create({
                 if (!option) return undefined;
                 options.push(option);
                 if (!line.hasNewline) return undefined;
-                cursor = line.next
+                cursor = line.next;
             }
-            return undefined
+            return undefined;
         },
-
     },
 
     addAttributes() {
@@ -605,14 +587,12 @@ export const pollBlockNode = Node.create({
                 default: null,
                 rendered: false,
             },
-
-
         };
     },
 
     parseMarkdown(token) {
-        const question: unknown = token['question'];
-        const options: unknown = token['options'];
+        const question: unknown = token["question"];
+        const options: unknown = token["options"];
 
         if (
             typeof question !== "string" ||
@@ -639,6 +619,4 @@ export const pollBlockNode = Node.create({
             ["ul", {}, ...options.map((option) => ["li", {}, option])],
         ];
     },
-
-
-})
+});

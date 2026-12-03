@@ -1,19 +1,22 @@
 import * as Y from "yjs";
 
 import {
+    SOCKET_ERROR_UNBOUND_CONNECTION,
+    SOCKET_ERROR_UNSUPPORTED_MESSAGE,
+    awarenessStateSchema,
+    pollResultSchema,
+    pollUpdateMessageSchema,
+    type AwarenessState,
+    type PollResult,
+    type UserDb,
+} from "@kittysync/common";
+import {
     HocuspocusProvider,
     WebSocketStatus,
     type onStatusParameters,
     type onAuthenticationFailedParameters,
     type onDisconnectParameters,
 } from "@hocuspocus/provider";
-import {
-    SOCKET_ERROR_UNBOUND_CONNECTION,
-    SOCKET_ERROR_UNSUPPORTED_MESSAGE,
-    awarenessStateSchema,
-    type AwarenessState,
-    type UserDb,
-} from "@kittysync/common";
 import { pollNode, pollBlockNode, pollInputDetector } from "../../../../../lib/tiptap-extensions/poll-extension";
 import { CollaborationCaret } from "@tiptap/extension-collaboration-caret";
 import { Collaboration } from "@tiptap/extension-collaboration";
@@ -21,42 +24,20 @@ import { SvelteMap, SvelteSet } from "svelte/reactivity";
 import type { Attachment } from "svelte/attachments";
 import StarterKit from "@tiptap/starter-kit";
 import { Markdown } from "@tiptap/markdown";
-import { error } from "@sveltejs/kit";
 import { Editor } from "@tiptap/core";
 import { untrack } from "svelte";
 import { fetchApi } from "#lib";
 import { z } from "zod";
+
+export type { PollResult };
 
 export type EditorPeer = {
     clientId: number;
     name: string;
 };
 
-const pollSchema = z.object({
-    id: z.string().uuid(),
-    documentId: z.string().uuid(),
-    pollQuestion: z.string(),
-    myOptionId: z.string().nullable().optional(),
-    options: z.array(
-        z.object({
-            pollId: z.string().uuid(),
-            optionId: z.string(),
-            optionText: z.string(),
-            totalVotes: z.number(),
-        }),
-    ),
-});
-
-const pollUpdateSchema = z.object({
-    type: z.literal("poll-updated"),
-    documentId: z.string().uuid(),
-    pollId: z.string().uuid(),
-    poll: pollSchema,
-});
-
-
 const voteResponseSchema = z.object({
-    poll: pollSchema,
+    poll: pollResultSchema,
 });
 
 const createdPollSchema = z.object({
@@ -72,8 +53,7 @@ const createdPollSchema = z.object({
     ),
 });
 
-const pollResponseSchema = z.array(pollSchema);
-export type PollResult = z.infer<typeof pollSchema>;
+const pollResponseSchema = z.array(pollResultSchema);
 
 export class KittySyncEditor {
     private _provider: HocuspocusProvider | null;
@@ -117,7 +97,7 @@ export class KittySyncEditor {
             return;
         }
 
-        const parsedMessage = pollUpdateSchema.safeParse(message);
+        const parsedMessage = pollUpdateMessageSchema.safeParse(message);
         if (!parsedMessage.success) {
             console.error("Invalid stateless message format:", parsedMessage.error);
             return;
@@ -213,29 +193,26 @@ export class KittySyncEditor {
         }
     };
 
-    private refreshPollData = async (pollId: string) => {
-        const response = await fetchApi(`polls/${encodeURIComponent(pollId)}`);
-
-        if (!response.ok) {
-            throw error(response.status, "Failed to fetch poll data.");
-        }
-
-        const [poll] = pollResponseSchema.parse(await response.json());
-        if (!poll) throw new Error("Poll refresh returned no poll.");
-
-        this.publishPoll(poll);
-    };
-
     private refreshDocumentPolls = async (documentId: string) => {
-        const response = await fetchApi(`documents/${encodeURIComponent(documentId)}/polls`);
+        let offset = 0;
+        const limit = 100;
 
-        if (!response.ok) {
-            throw new Error(`Failed to load document polls (${response.status}).`);
-        }
+        while (true) {
+            const response = await fetchApi(
+                `documents/${encodeURIComponent(documentId)}/polls?limit=${limit}&offset=${offset}`,
+            );
 
-        const polls = pollResponseSchema.parse(await response.json());
-        for (const poll of polls) {
-            this.publishPoll(poll);
+            if (!response.ok) {
+                throw new Error(`Failed to load document polls (${response.status}).`);
+            }
+
+            const polls = pollResponseSchema.parse(await response.json());
+            for (const poll of polls) {
+                this.publishPoll(poll);
+            }
+
+            if (polls.length < limit) break;
+            offset += limit;
         }
     };
 
@@ -270,7 +247,7 @@ export class KittySyncEditor {
             });
     };
 
-    private createEditor = (element: Element, ydoc: Y.Doc, documentID: string,): Editor => {
+    private createEditor = (element: Element, ydoc: Y.Doc, documentID: string): Editor => {
         this._editor = new Editor({
             editable: this.editable,
             element: element,

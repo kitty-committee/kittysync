@@ -1,6 +1,11 @@
-import { awarenessStateSchema, GLOBAL_PRESENCE_DOCUMENT, type AwarenessState, type UserDb } from "@kittysync/common";
+import {
+    awarenessStateSchema,
+    GLOBAL_PRESENCE_DOCUMENT,
+    pollUpdateMessageSchema,
+    type AwarenessState,
+    type UserDb,
+} from "@kittysync/common";
 import { NotAuthenticated, DocumentNotFound, UpdateForbidden } from "./collaboration/errors.ts";
-import { POLL_UPDATE_CHANNEL, pollUpdateMessageSchema } from "./polls/poll-updates.ts";
 import { register as registerDocuments } from "./documents/documents.routes.ts";
 import { register as registerHocus } from "./collaboration/collaboration.ts";
 import { store as dbStore } from "./collaboration/database/store.ts";
@@ -8,6 +13,7 @@ import { fetch as dbFetch } from "./collaboration/database/fetch.ts";
 import { register as registerPolls } from "./polls/polls.routes.ts";
 import { Redis as HocusRedis } from "@hocuspocus/extension-redis";
 import { register as registerAuth } from "./auth/auth.routes.ts";
+import { POLL_UPDATE_CHANNEL } from "./polls/poll-updates.ts";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { Database } from "@hocuspocus/extension-database";
 import { getDocuments } from "./documents/get.handler.ts";

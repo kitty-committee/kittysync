@@ -6,16 +6,14 @@ import { authenticationHook } from "../util.ts";
 import Fastify from "fastify";
 
 function routes(app: Fastify.FastifyInstance) {
-    app.get<{ Params: { id?: string; documentId?: string } }>(
-        "/polls/:id?",
-        { preHandler: authenticationHook },
-        getPollHandler,
-    );
-    app.get<{ Params: { id?: string; documentId?: string } }>(
-        "/documents/:documentId/polls",
-        { preHandler: authenticationHook },
-        getPollHandler,
-    );
+    app.get<{
+        Params: { id?: string; documentId?: string };
+        Querystring: { limit?: string; offset?: string };
+    }>("/polls/:id?", { preHandler: authenticationHook }, getPollHandler);
+    app.get<{
+        Params: { id?: string; documentId?: string };
+        Querystring: { limit?: string; offset?: string };
+    }>("/documents/:documentId/polls", { preHandler: authenticationHook }, getPollHandler);
 
     app.post("/polls", { preHandler: authenticationHook }, postPollHandler);
     app.put<{ Params: { pollId: string }; Body: { optionId: string } }>(

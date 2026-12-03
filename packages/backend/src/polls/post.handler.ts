@@ -1,7 +1,14 @@
 import { type FastifyReply, type FastifyRequest } from "fastify";
 import { pollOptionTable, pollTable } from "../db/schema.ts";
 import { db } from "../app.ts";
+import { z } from "zod/v3";
 import "dotenv/config";
+
+const postPollBodySchema = z.object({
+    documentId: z.string().uuid(),
+    pollQuestion: z.string().trim().min(1).max(255),
+    pollOptions: z.array(z.string().trim().min(1).max(255)).min(2),
+});
 
 export async function insertPoll(documentId: string, pollQuestion: string, pollOptions: string[]) {
     return db.transaction(async (tx) => {
@@ -20,20 +27,21 @@ export async function insertPoll(documentId: string, pollQuestion: string, pollO
 }
 
 export async function postPollHandler(request: FastifyRequest, reply: FastifyReply) {
-    const { documentId, pollQuestion, pollOptions } = request.body as {
-        documentId: string;
-        pollQuestion: string;
-        pollOptions: string[];
-    };
-
     if (!request.user) {
         reply.code(401).send({ error: "Unauthorized" });
         return;
     }
 
+    const body = postPollBodySchema.safeParse(request.body);
+    if (!body.success) {
+        reply.code(400).send({ error: "Invalid poll details.", issues: body.error.issues });
+        return;
+    }
+
     try {
+        const { documentId, pollQuestion, pollOptions } = body.data;
         const { poll, options } = await insertPoll(documentId, pollQuestion, pollOptions);
-        reply.code(201).send({ poll, options });
+        reply.header("Location", `/api/polls/${poll.id}`).code(201).send({ poll, options });
     } catch (error) {
         console.error("Error inserting poll:", error);
         reply.code(500).send({ error: "Internal Server Error" });
