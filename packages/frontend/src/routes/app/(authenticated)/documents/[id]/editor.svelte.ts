@@ -131,10 +131,13 @@ export class KittySyncEditor {
     };
 
     private publishPoll = (poll: PollResult) => {
-        this.pollResults = { ...this.pollResults, [poll.id]: poll };
+        const existingPoll = this.pollResults[poll.id];
+        const publishedPoll =
+            existingPoll && poll.myOptionId === undefined ? { ...poll, myOptionId: existingPoll.myOptionId } : poll;
+        this.pollResults = { ...this.pollResults, [publishedPoll.id]: publishedPoll };
 
-        for (const listener of this.pollSubscribers.get(poll.id) ?? []) {
-            listener(poll);
+        for (const listener of this.pollSubscribers.get(publishedPoll.id) ?? []) {
+            listener(publishedPoll);
         }
     };
 
@@ -180,7 +183,7 @@ export class KittySyncEditor {
         }
 
         const result = voteResponseSchema.parse(await response.json());
-        this.publishPoll(result.poll);
+        this.publishPoll({ ...result.poll, myOptionId: optionId });
     };
 
     private deletePoll = async (pollId: string): Promise<void> => {

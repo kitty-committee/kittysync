@@ -590,6 +590,10 @@ export const pollBlockNode = Node.create({
         };
     },
 
+    parseHTML() {
+        return [{ tag: 'section[data-type="poll-block"]' }];
+    },
+
     parseMarkdown(token) {
         const question: unknown = token["question"];
         const options: unknown = token["options"];

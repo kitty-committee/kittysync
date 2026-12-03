@@ -90,16 +90,20 @@ export async function getPollHandler(
         return;
     }
 
-    const page = pollPageSchema.safeParse(request.query);
-    if (!page.success) {
-        reply.code(400).send({ error: "Invalid pagination parameters.", issues: page.error.issues });
-        return;
+    let page = { limit: 1, offset: 0 };
+    if (id === undefined) {
+        const parsedPage = pollPageSchema.safeParse(request.query);
+        if (!parsedPage.success) {
+            reply.code(400).send({ error: "Invalid pagination parameters.", issues: parsedPage.error.issues });
+            return;
+        }
+        page = parsedPage.data;
     }
 
     try {
         const lookup: PollLookup = id !== undefined ? { by: "poll", id } : { by: "document", id: requestedId };
 
-        const polls = await getPolls(lookup, page.data);
+        const polls = await getPolls(lookup, page);
 
         if (id !== undefined && polls.length === 0) {
             reply.code(404).send({ error: "Poll not found." });
