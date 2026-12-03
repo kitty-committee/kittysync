@@ -4,6 +4,7 @@ import { register as registerDocuments } from "./documents/documents.routes.ts";
 import { register as registerAuth } from "./auth/auth.routes.ts";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { drizzle } from "drizzle-orm/node-postgres";
+import { chatRoutes } from "./agent/chat-routes.ts";
 import { configuration } from "./configuration.ts";
 import { AgentHandler } from "./agent/handler.ts";
 import { Hocuspocus } from "@hocuspocus/server";
@@ -37,7 +38,6 @@ export async function createApp() {
     const app = Fastify({
         logger: true,
     });
-
     const pool = new Pool(configuration.database);
     const db = drizzle({ client: pool });
 
@@ -55,6 +55,7 @@ export async function createApp() {
 
     await app.register(fastifyCookie);
     await app.register(websocket);
+    await app.register(chatRoutes);
 
     await app.register(staticFastify, {
         root: fileURLToPath(new URL("../public", import.meta.url)),

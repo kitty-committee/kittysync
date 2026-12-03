@@ -44,6 +44,7 @@
     "dependencies": {
         "@ai-sdk/svelte": "^5.0.187",
         "@catppuccin/palette": "^1.8.0",
+        "@humanspeak/svelte-markdown": "^2.3.0",
         "ai": "^7.0.187",
         "sass": "^1.108.2"
     }
