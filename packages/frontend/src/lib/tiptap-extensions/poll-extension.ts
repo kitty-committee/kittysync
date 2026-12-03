@@ -591,7 +591,21 @@ export const pollBlockNode = Node.create({
     },
 
     parseHTML() {
-        return [{ tag: 'section[data-type="poll-block"]' }];
+        return [
+            {
+                tag: 'section[data-type="poll-block"]',
+                getAttrs: (element) => {
+                    const rawOptions = element.getAttribute("data-options");
+                    if (rawOptions === null) return false;
+
+                    try {
+                        return isPollOptionList(JSON.parse(rawOptions)) ? {} : false;
+                    } catch {
+                        return false;
+                    }
+                },
+            },
+        ];
     },
 
     parseMarkdown(token) {
