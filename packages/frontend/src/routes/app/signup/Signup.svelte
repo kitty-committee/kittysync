@@ -25,7 +25,7 @@
     let error = $state();
 </script>
 
-<div class="form-container">
+<div class="align-vertical-center-col">
     <form
         method="POST"
         use:enhance={async ({ formData, cancel }) => {
@@ -55,32 +55,72 @@
                 await goto(resolve("/app/login"));
             }
         }}>
-        <div class="signup-div">
+        <div class="form-div vertical-flex">
             <h1>Sign-up</h1>
+            <br />
             <p>Please enter your details below to sign-up</p>
+            <br />
 
             <p>Did you mean to login instead? Click <a href={resolve("/app/login")}>here!</a></p>
+            <br />
 
-            <label for="name">Username</label>
-            <input type="text" placeholder="Enter Username" name="name" id="name" required /><br />
+            <div class="input-container vertical-flex">
+                <label for="name">Username</label>
+                <input type="text" placeholder="Enter Username" name="name" id="name" required />
+            </div>
+            <br />
 
-            <label for="password">Password</label>
-            <input type="password" placeholder="Enter Password" name="password" id="password" required /><br />
+            <div class="input-container vertical-flex">
+                <label for="password">Password</label>
+                <input type="password" placeholder="Enter Password" name="password" id="password" required />
+            </div>
+            <br />
 
-            <label for="repeatPassword">Repeat password</label>
-            <input
-                type="password"
-                placeholder="Enter Password"
-                name="repeatPassword"
-                id="repeatPassword"
-                required /><br />
+            <div class="input-container vertical-flex">
+                <label for="repeatPassword">Repeat password</label>
+                <input
+                    type="password"
+                    placeholder="Enter Password"
+                    name="repeatPassword"
+                    id="repeatPassword"
+                    required />
+            </div>
+            <br />
 
             <ZodIssues {issues} />
             {error}
-            <div class="button-container">
-                <button type="button" class="cancelbtn" onclick={() => goto(resolve("/app/login"))}>Cancel</button>
-                <button type="submit" class="signupbtn">Sign Up</button>
-            </div>
+            <button type="button" class="button" onclick={() => goto(resolve("/app/login"))}>Cancel</button>
+            <button type="submit" class="button">Sign Up</button>
         </div>
     </form>
 </div>
+
+<style>
+    .form-div {
+        padding: 30px 20px 20px 40px;
+        background-color: var(--base);
+        border-width: 1px;
+        border-style: solid;
+        border-color: var(--text);
+    }
+
+    .input-container {
+        width: 200px;
+    }
+
+    .button {
+        min-width: 35px;
+        min-height: 35px;
+        max-width: 50px;
+        max-height: 35px;
+        border: none;
+        font-size: 1em;
+        border-radius: 100%;
+        white-space: nowrap;
+        background-color: transparent;
+    }
+
+    .button:hover {
+        background-color: var(--surface0);
+    }
+</style>

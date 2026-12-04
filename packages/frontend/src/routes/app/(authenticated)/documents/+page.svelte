@@ -81,19 +81,76 @@
     });
 </script>
 
-<h1>Available Documents</h1>
+<nav>
+    <div class="top-bar">
+        <div class="vertical-flex" style="padding: 10px auto 10px auto;">
+            <div class="horizontal-flex">
+                <h1>Available Documents</h1>
+            </div>
+            <div class="horizontal-flex link-bar">
+                <a href={resolve("/app")}>Home</a>
+                <p>Online users: {userCount === -1 ? "???" : userCount}</p>
+            </div>
+        </div>
+    </div>
+</nav>
+<div class="align-vertical-center-col">
+    <div class="form-div vertical-flex">
+        <form class="vertical-flex" method="POST" onsubmit={createDocument}>
+            <input type="text" name="title" placeholder="Document Title" required />
+            <button class="button" type="submit">Create Document</button>
+        </form>
+        <br />
 
-<p>Online users: {userCount === -1 ? "???" : userCount}</p>
+        {error}
 
-<form method="POST" onsubmit={createDocument}>
-    <input type="text" name="title" placeholder="Document Title" required />
-    <button type="submit">Create Document</button>
-</form>
+        <ul>
+            {#each data.summaries as summary (summary.id)}
+                <li>
+                    <a href={resolve(`/app/(authenticated)/documents/[id]`, { id: summary.id })}> {summary.title}</a>
+                </li>
+            {/each}
+        </ul>
+    </div>
+</div>
 
-{error}
+<style>
+    .top-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 10px 0px 0px 10px;
+    }
 
-<ul>
-    {#each data.summaries as summary (summary.id)}
-        <li><a href={resolve(`/app/(authenticated)/documents/[id]`, { id: summary.id })}> {summary.title}</a></li>
-    {/each}
-</ul>
+    .link-bar {
+        padding: 10px 5px 10px 5px;
+    }
+
+    .horizontal-flex {
+        gap: 20px;
+    }
+    .form-div {
+        padding: 30px 20px 20px 40px;
+        background-color: var(--base);
+        border-width: 1px;
+        border-style: solid;
+        border-color: var(--text);
+        width: 500px;
+    }
+
+    .button {
+        min-width: 35px;
+        min-height: 35px;
+        max-width: 130px;
+        max-height: 35px;
+        border: none;
+        font-size: 1em;
+        border-radius: 15px;
+        white-space: nowrap;
+        background-color: transparent;
+    }
+
+    .button:hover {
+        background-color: var(--surface0);
+    }
+</style>
