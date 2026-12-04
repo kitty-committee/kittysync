@@ -12,14 +12,170 @@
     } from "@fortawesome/free-solid-svg-icons";
     import { faFileLines } from "@fortawesome/free-regular-svg-icons";
     import { KittySyncEditor } from "./editor.svelte.js";
+
     import { goto } from "$app/navigation";
     import { resolve } from "$app/paths";
+    import { fetchApi } from "#lib";
     import Fa from "svelte-fa";
+    import { z } from "zod";
+
+    const createdPollSchema = z.object({
+        poll: z.object({
+            id: z.string().uuid(),
+            pollQuestion: z.string(),
+        }),
+        options: z.array(
+            z.object({
+                optionId: z.string(),
+                optionText: z.string(),
+            }),
+        ),
+    });
 
     let { data } = $props();
+    let pollFormError = $state<string | null>(null);
 
     // svelte-ignore state_referenced_locally
     const editor = new KittySyncEditor({ user: data.user, editing: false });
+
+    type PollOptionDraft = {
+        key: number;
+        label: string;
+    };
+
+    let pollDialog: HTMLDialogElement;
+    let pollQuestion = $state("");
+    let pollOptionRows = $state<PollOptionDraft[]>([
+        { key: 0, label: "" },
+        { key: 1, label: "" },
+    ]);
+    let nextPollOptionKey = 2;
+
+    function openPollDialog() {
+        pollQuestion = "";
+        pollOptionRows = [
+            { key: 0, label: "" },
+            { key: 1, label: "" },
+        ];
+        nextPollOptionKey = 2;
+        pollFormError = null;
+        pollDialog.showModal();
+    }
+
+    function addPollOption() {
+        pollOptionRows.push({ key: nextPollOptionKey++, label: "" });
+    }
+
+    function removePollOption(key: number) {
+        if (pollOptionRows.length <= 2) return;
+        pollOptionRows = pollOptionRows.filter((option) => option.key !== key);
+    }
+
+    async function submitPoll(event: SubmitEvent) {
+        event.preventDefault();
+
+        const inserted = await insertPoll(
+            pollQuestion,
+            pollOptionRows.map((option) => option.label),
+        );
+
+        if (inserted) pollDialog.close();
+    }
+
+    async function rollbackCreatedPoll(pollId: string): Promise<false> {
+        try {
+            const response = await fetchApi(`polls/${encodeURIComponent(pollId)}`, {
+                method: "DELETE",
+            });
+
+            if (!response.ok) {
+                throw new Error(`Poll cleanup failed (${response.status}).`);
+            }
+
+            pollFormError = "The poll couldn't be inserted; the unused poll was removed.";
+        } catch (error) {
+            console.error("Poll insertion failed and cleanup did not succeed:", error);
+            pollFormError = "The poll was created but couldn't be added or removed. Please contact support.";
+        }
+
+        return false;
+    }
+
+    async function insertPoll(questionInput: string, optionLabels: string[]): Promise<boolean> {
+        pollFormError = null;
+
+        if (!editor.ready || !editor.editable) {
+            pollFormError = "Wait for the document to load and turn on edit mode.";
+            return false;
+        }
+
+        const question = questionInput.trim();
+        const labels = optionLabels.map((label) => label.trim()).filter(Boolean);
+
+        if (!question) {
+            pollFormError = "Enter a question.";
+            return false;
+        }
+
+        if (labels.length < 2) {
+            pollFormError = "Enter at least two non-empty options.";
+            return false;
+        }
+
+        let created: z.infer<typeof createdPollSchema>;
+
+        try {
+            const response = await fetchApi("polls", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    documentId: data.documentId,
+                    pollQuestion: question,
+                    pollOptions: labels,
+                }),
+            });
+
+            if (!response.ok) {
+                pollFormError = "Failed to create the poll. Please try again.";
+                return false;
+            }
+
+            created = createdPollSchema.parse(await response.json());
+        } catch (error) {
+            console.error("Poll creation failed:", error);
+            pollFormError = "An unexpected error prevented the poll from being created.";
+            return false;
+        }
+
+        const pollId = created.poll.id;
+        const options = created.options.map((option) => ({
+            id: option.optionId,
+            label: option.optionText,
+        }));
+
+        let inserted: boolean;
+
+        try {
+            inserted = editor.editor
+                .chain()
+                .focus()
+                .insertContent({
+                    type: "poll",
+                    attrs: { pollId, question, options },
+                })
+                .run();
+        } catch (error) {
+            console.error("Poll insertion failed:", error);
+            return rollbackCreatedPoll(pollId);
+        }
+
+        if (!inserted) {
+            pollFormError = "The poll couldn't be inserted at the current cursor position.";
+            return rollbackCreatedPoll(pollId);
+        }
+
+        return true;
+    }
 </script>
 
 <!-- top bar -->
@@ -63,6 +219,10 @@
 
 {#if editor.error}
     <p role="alert">{editor.error}</p>
+{/if}
+
+{#if editor.pollConversionError}
+    <p role="alert">{editor.pollConversionError}</p>
 {/if}
 
 <hr />
@@ -174,9 +334,50 @@
                         editor.editor.chain().focus().toggleHeading({ level: 5 }).run();
                     }}
                     disabled={!editor.ready}><Fa icon={faHeading} />5</button>
+                <button
+                    class="editor-button"
+                    title="Create Poll"
+                    aria-label="Create Poll"
+                    onclick={() => {
+                        openPollDialog();
+                    }}
+                    disabled={!editor.ready}>Create Poll</button>
             </div>
         </div>
     </div>
+
+    <dialog class="poll-dialog" bind:this={pollDialog} aria-labelledby="poll-dialog-title">
+        <form onsubmit={submitPoll}>
+            <h2 id="poll-dialog-title">Create poll</h2>
+
+            <label>
+                Question
+                <input bind:value={pollQuestion} required />
+            </label>
+
+            {#each pollOptionRows as option, i (option.key)}
+                <div>
+                    <label for={`poll-option-${option.key}`}>Option {i + 1}</label>
+                    <input id={`poll-option-${option.key}`} bind:value={option.label} required />
+                    <button
+                        type="button"
+                        onclick={() => removePollOption(option.key)}
+                        disabled={pollOptionRows.length <= 2}>Remove</button>
+                </div>
+            {/each}
+
+            <button type="button" onclick={addPollOption}>Add option</button>
+
+            {#if pollFormError}
+                <p role="alert">{pollFormError}</p>
+            {/if}
+
+            <div>
+                <button type="button" onclick={() => pollDialog.close()}>Cancel</button>
+                <button type="submit" disabled={!editor.ready || !editor.editable}> Insert poll </button>
+            </div>
+        </form>
+    </dialog>
 
     <!-- editor container -->
     <div class="editor-container">

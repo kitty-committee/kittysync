@@ -1,11 +1,19 @@
-import { awarenessStateSchema, GLOBAL_PRESENCE_DOCUMENT, type AwarenessState, type UserDb } from "@kittysync/common";
+import {
+    awarenessStateSchema,
+    GLOBAL_PRESENCE_DOCUMENT,
+    pollUpdateMessageSchema,
+    type AwarenessState,
+    type UserDb,
+} from "@kittysync/common";
 import { NotAuthenticated, DocumentNotFound, UpdateForbidden } from "./collaboration/errors.ts";
 import { register as registerDocuments } from "./documents/documents.routes.ts";
 import { register as registerHocus } from "./collaboration/collaboration.ts";
 import { store as dbStore } from "./collaboration/database/store.ts";
 import { fetch as dbFetch } from "./collaboration/database/fetch.ts";
+import { register as registerPolls } from "./polls/polls.routes.ts";
 import { Redis as HocusRedis } from "@hocuspocus/extension-redis";
 import { register as registerAuth } from "./auth/auth.routes.ts";
+import { POLL_UPDATE_CHANNEL } from "./polls/poll-updates.ts";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { Database } from "@hocuspocus/extension-database";
 import { getDocuments } from "./documents/get.handler.ts";
@@ -131,6 +139,38 @@ export async function createApp() {
             }
         },
     });
+    const pollUpdatesSubscriber = createRedis();
+
+    pollUpdatesSubscriber.on("message", (channel, rawMessage) => {
+        if (channel !== POLL_UPDATE_CHANNEL) return;
+
+        let message: unknown;
+        try {
+            message = JSON.parse(rawMessage);
+        } catch (error) {
+            app.log.error({ err: error }, "Could not parse poll update message");
+            return;
+        }
+
+        const parsed = pollUpdateMessageSchema.safeParse(message);
+        if (!parsed.success) {
+            app.log.error({ issues: parsed.error.issues }, "Ignoring invalid poll update message");
+            return;
+        }
+
+        const document = hocuspocus.documents.get(parsed.data.documentId);
+
+        document?.broadcastStateless(
+            JSON.stringify({
+                type: parsed.data.type,
+                documentId: parsed.data.documentId,
+                pollId: parsed.data.pollId,
+                poll: parsed.data.poll,
+            }),
+        );
+    });
+
+    await pollUpdatesSubscriber.subscribe(POLL_UPDATE_CHANNEL);
 
     await app.register(fastifyCookie);
     await app.register(websocket);
@@ -151,13 +191,13 @@ export async function createApp() {
     // Register auth routes
     await app.register(registerAuth);
     await app.register(registerDocuments);
+    await app.register(registerPolls);
     await app.register(registerHocus, { hocuspocus });
 
-    app.addHook("onClose", (_instance, done) => {
+    app.addHook("onClose", async () => {
         hocuspocus.closeConnections();
         hocuspocus.flushPendingStores();
-
-        done();
+        await pollUpdatesSubscriber.quit();
     });
 
     // return the app instance

@@ -20,3 +20,27 @@ export const userSearchSchema = z.object({
 });
 
 export type UserSearch = z.infer<typeof userSearchSchema>;
+
+export const pollResultSchema = z.object({
+    id: z.uuidv4(),
+    documentId: z.uuidv4(),
+    pollQuestion: z.string(),
+    myOptionId: z.string().nullable().optional(),
+    options: z.array(
+        z.object({
+            pollId: z.uuidv4(),
+            optionId: z.string(),
+            optionText: z.string(),
+            totalVotes: z.number(),
+        }),
+    ),
+});
+
+export type PollResult = z.infer<typeof pollResultSchema>;
+
+export const pollUpdateMessageSchema = z.object({
+    type: z.literal("poll-updated"),
+    documentId: z.uuidv4(),
+    pollId: z.uuidv4(),
+    poll: pollResultSchema,
+});
