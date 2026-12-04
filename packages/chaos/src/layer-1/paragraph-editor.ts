@@ -8,12 +8,14 @@ export type ParagraphEdit =
     { type: "insert"; offset: number; text: string } | { type: "delete"; offset: number; length: number };
 
 export function createParagraphEditor(document: Y.Doc): Editor {
+    const extensions = [
+        StarterKit.configure({ undoRedo: false }),
+        Collaboration.configure({ document, field: "content" }),
+        Markdown,
+    ];
+
     return new Editor({
-        extensions: [
-            StarterKit.configure({ undoRedo: false }),
-            Collaboration.configure({ document, field: "content" }),
-            Markdown,
-        ],
+        extensions: extensions as never,
     });
 }
 

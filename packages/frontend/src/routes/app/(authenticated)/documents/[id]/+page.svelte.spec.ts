@@ -185,6 +185,12 @@ vi.mock("$app/forms", () => ({
 
 const documentData = {
     documentId: "notes.md",
+    document: {
+        id: "notes.md",
+        title: "notes.md",
+        content: "",
+        authorId: "00000000-0000-4000-8000-000000000001",
+    },
     user: {
         id: "00000000-0000-4000-8000-000000000001",
         name: "test-user",

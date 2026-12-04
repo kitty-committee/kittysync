@@ -1,6 +1,9 @@
 export * from "./errors.ts";
 
 import { userDbSchema } from "../validation.ts";
+import type { Extensions } from "@tiptap/core";
+import StarterKit from "@tiptap/starter-kit";
+import { Markdown } from "@tiptap/markdown";
 import * as z from "zod";
 
 export const YJS_SHARED_TEXT = "shared-text";
@@ -15,10 +18,12 @@ export const awarenessStateSchema = z.object({
     user: userDbSchema,
 });
 
+export const editorExtensions: Extensions = [StarterKit.configure({ undoRedo: false }), Markdown];
+
 export interface DocumentDb {
-    id: string,
-    title: string,
-    authorId: string,
+    id: string;
+    title: string;
+    authorId: string;
 }
 
 export type AwarenessState = z.infer<typeof awarenessStateSchema>;

@@ -33,7 +33,6 @@
 </svelte:head>
 
 <!-- top bar -->
-
 <nav>
     <div class="top-bar">
         <div class="horizontal-flex">
@@ -198,7 +197,7 @@
 {/if}
 
 <!-- editor -->
-<div class="align-vertical-center-row" style="height: calc(100vh - {getNavbarHeight()}px);">
+<div class="align-vertical-center-row" style:min-height="calc(100vh - {getNavbarHeight()}px)">
     <div style="flex-grow: 1;"></div>
     <!-- document editor container -->
     <div class="align-vertical-center-col document">
@@ -213,7 +212,12 @@
         </div>
     </div>
     <div style="flex-grow: 1;"></div>
-    <ChatBox bind:visible={chatVisible} />
+    {#key data.document.id}
+        <ChatBox
+            bind:visible={chatVisible}
+            documentId={data.document.id}
+            getMarkdown={() => editor.editor.getMarkdown()} />
+    {/key}
 </div>
 
 <style>

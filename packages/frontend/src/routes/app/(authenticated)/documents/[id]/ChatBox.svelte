@@ -1,18 +1,14 @@
 <script lang="ts">
-    import { faPaperPlane, faRobot } from "@fortawesome/free-solid-svg-icons";
+    import { faPaperPlane, faRobot, faRotateRight } from "@fortawesome/free-solid-svg-icons";
+    import SvelteMarkdown from "@humanspeak/svelte-markdown";
+    import { createDocumentChat } from "./chatbox.svelte.js";
     import { slide } from "svelte/transition";
     import { getNavbarHeight } from "#lib";
     import { enhance } from "$app/forms";
     import Fa from "svelte-fa";
 
-    const messages = $state<string[]>([]);
-
     let value = $state("");
     let area = $state<HTMLTextAreaElement>();
-
-    function sendMessage(message: string) {
-        messages.push(message);
-    }
 
     function resize(e: Event) {
         const area = e.target as HTMLTextAreaElement;
@@ -21,10 +17,30 @@
         area.style.maxHeight = 50 + "vh";
     }
 
-    let { visible = $bindable() }: { visible: boolean } = $props();
+    let {
+        visible = $bindable(),
+        documentId,
+        getMarkdown,
+    }: {
+        visible: boolean;
+        documentId: string;
+        getMarkdown: () => string;
+    } = $props();
+
+    let finishReason = $state<string | undefined>();
+
+    let chat = $derived(
+        createDocumentChat(
+            documentId,
+            () => getMarkdown(),
+            (reason) => {
+                finishReason = reason;
+            },
+        ),
+    );
 </script>
 
-<div class="align-vertical-right-row">
+<div>
     <!-- ai chatbox button -->
     {#if visible}
         <div class="chatbox-panel" transition:slide={{ axis: "x" }}>
@@ -32,9 +48,17 @@
             <div class="align-vertical-right-col chatbox-container" style:height="calc(100vh - {getNavbarHeight()}px)">
                 <!-- ai chatbox -->
                 <div class="align-vertical-center-col vertical-scrolling message-chatbox">
-                    {#each messages as message, i (i)}
+                    {#each chat.messages as message, i (i)}
                         <div class="message">
-                            <div>{message}</div>
+                            {#each message.parts as part, partIndex (partIndex)}
+                                {#if part.type === "text"}
+                                    <div class="bubble">
+                                        <SvelteMarkdown source={part.text} streaming />
+                                    </div>
+                                {:else if part.type === "reasoning" && chat.status !== "error" && finishReason !== "length"}
+                                    <div class="spinner"><span class="loader"></span></div>
+                                {/if}
+                            {/each}
                             {#if i % 2 == 0}
                                 <span class="author">You</span>
                             {:else}
@@ -42,17 +66,34 @@
                             {/if}
                         </div>
                     {/each}
+                    {#if chat.status === "error"}
+                        <div class="error">The assistant couldn't complete the response. Please try again.</div>
+                        <button
+                            style="padding: 0px 0px 2px 2px;"
+                            class="user-input-button"
+                            type="button"
+                            onclick={() => chat.regenerate()}><Fa icon={faRotateRight} /></button>
+                    {:else if finishReason === "length"}
+                        <div class="status">The response reached its output limit.</div>
+                        <button
+                            style="padding: 0px 0px 2px 2px;"
+                            class="user-input-button"
+                            type="button"
+                            onclick={() => chat.regenerate()}><Fa icon={faRotateRight} /></button>
+                    {/if}
                 </div>
                 <form
                     class="align-vertical-center-row form"
                     method="POST"
-                    use:enhance={async ({ formData, cancel }) => {
-                        sendMessage(formData.get("content")!.toString());
-                        const messageBox = document.getElementById("message-box") as HTMLTextAreaElement | null;
-                        if (messageBox) {
-                            messageBox.value = "";
-                        }
+                    use:enhance={async ({ cancel }) => {
                         cancel();
+                        if (chat.status === "submitted" || chat.status === "streaming") return;
+                        finishReason = undefined;
+                        chat.clearError();
+                        chat.sendMessage({ text: value });
+                        if (area) {
+                            area.value = "";
+                        }
                         value = "";
                         area!.style.height = "auto";
                     }}>
@@ -62,8 +103,18 @@
                         name="content"
                         id="message-box"
                         bind:value
-                        oninput={resize}></textarea>
-                    <button class="user-input-button" type="submit" onclick={() => {}}
+                        oninput={resize}
+                        onkeydown={(event) => {
+                            if (event.key === "Enter" && event.ctrlKey && !event.isComposing) {
+                                event.preventDefault();
+                                event.currentTarget.form?.requestSubmit();
+                            }
+                        }}>
+                    </textarea>
+                    <button
+                        class="user-input-button"
+                        type="submit"
+                        disabled={chat.status === "submitted" || chat.status === "streaming"}
                         ><Fa icon={faPaperPlane} />
                     </button>
                 </form>
@@ -73,12 +124,6 @@
 </div>
 
 <style>
-    .chatbox-panel {
-        border-left: 1px solid var(--text);
-        background-color: var(--base);
-        min-width: 300px;
-    }
-
     .user-input-message {
         background-color: transparent;
         border: 1px solid var(--text);
@@ -110,6 +155,15 @@
         color: var(--base);
     }
 
+    .user-input-button:disabled {
+        background-color: var(--surface2);
+        cursor: default;
+    }
+
+    .user-input-button:disabled:hover {
+        background-color: var(--surface2);
+    }
+
     .user-input-button:hover {
         background-color: var(--blue);
     }
@@ -126,7 +180,7 @@
         margin-top: 2px;
     }
 
-    .message > div {
+    .message > .bubble {
         overflow-wrap: anywhere;
         width: fit-content;
         padding: 5px;
@@ -134,11 +188,22 @@
         margin-bottom: 5px;
     }
 
+    .message > .spinner {
+        width: 20px;
+        height: 50px;
+        margin-left: 30px;
+        display: none;
+    }
+
+    .message > .spinner:last-of-type {
+        display: flex;
+    }
+
     .message:nth-child(odd) {
         align-items: end;
     }
 
-    .message:nth-child(odd) > div {
+    .message:nth-child(odd) > .bubble {
         border-radius: 20px 20px 0 20px;
         background-color: var(--lavender);
         color: var(--base);
@@ -149,11 +214,11 @@
         align-items: start;
     }
 
-    .message:nth-child(even) > div {
+    .message:nth-child(even) > .bubble {
         border-radius: 20px 20px 20px 0;
         background-color: var(--rosewater);
         color: var(--base);
-        text-align: right;
+        text-align: left;
     }
 
     .message-chatbox {
@@ -168,10 +233,60 @@
         width: 100%;
     }
 
+    .chatbox-panel {
+        min-width: 30vw;
+    }
+
     .chatbox-container {
+        border-left: 1px solid var(--text);
         background-color: var(--base);
         position: fixed;
         padding: 10px;
+        width: 30vw;
+    }
+    .loader,
+    .loader:before,
+    .loader:after {
+        border-radius: 50%;
+        width: 2.5em;
+        height: 2.5em;
+        animation-fill-mode: both;
+        animation: bblFadInOut 1.8s infinite ease-in-out;
+    }
+    .loader {
+        --color-1: var(--text);
+        --size: 1px;
+
+        color: var(--rosewater);
+        font-size: calc(7 * var(--size));
+        position: relative;
+        text-indent: -9999em;
+        transform: translateZ(0);
+        animation-delay: -0.16s;
+    }
+    .loader:before,
+    .loader:after {
+        content: "";
+        position: absolute;
+        top: 0;
+    }
+    .loader:before {
+        left: -3.5em;
+        animation-delay: -0.32s;
+    }
+    .loader:after {
+        left: 3.5em;
+    }
+
+    @keyframes bblFadInOut {
+        0%,
+        80%,
+        100% {
+            box-shadow: 0 2.5em 0 -1.3em;
+        }
+        40% {
+            box-shadow: 0 2.5em 0 0;
+        }
     }
 
     @media (max-width: 800px) {
