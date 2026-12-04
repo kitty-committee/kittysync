@@ -18,7 +18,6 @@ type ParsedPollBlock = {
     options: string[];
 };
 
-
 function readLine(source: string, start: number) {
     const newlineIndex = source.indexOf("\n", start);
     const end = newlineIndex === -1 ? source.length : newlineIndex;
@@ -226,11 +225,7 @@ export const pollInputDetector = Extension.create<PollInputDetectorOptions>({
                 });
 
                 editor.view.dispatch(
-                    state.tr.replaceWith(
-                        pending.position,
-                        pending.position + pending.node.nodeSize,
-                        livePoll,
-                    ),
+                    state.tr.replaceWith(pending.position, pending.position + pending.node.nodeSize, livePoll),
                 );
             } catch (error: unknown) {
                 console.error("Failed to create or replace poll:", error);
