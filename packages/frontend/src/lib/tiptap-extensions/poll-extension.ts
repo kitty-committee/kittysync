@@ -12,6 +12,13 @@ type PollExtensionOptions = {
     onVote: (pollId: string, optionId: string) => Promise<void>;
 };
 
+type ParsedPollBlock = {
+    raw: string;
+    question: string;
+    options: string[];
+};
+
+
 function readLine(source: string, start: number) {
     const newlineIndex = source.indexOf("\n", start);
     const end = newlineIndex === -1 ? source.length : newlineIndex;
@@ -36,6 +43,44 @@ type PollInputDetectorOptions = {
     onDeletePoll: (pollId: string) => Promise<void>;
     onConversionError: (message: string) => void;
 };
+
+function parsePollBlock(source: string): ParsedPollBlock | null {
+    const header = readLine(source, 0);
+    const opener = ':::poll "';
+
+    if (!header.hasNewline || !header.text.startsWith(opener) || !header.text.endsWith('"')) return null;
+
+    const question = header.text.slice(opener.length, -1).trim();
+    if (!question || question.includes('"')) return null;
+
+    const options: string[] = [];
+    let cursor = header.next;
+
+    while (cursor < source.length) {
+        const line = readLine(source, cursor);
+
+        if (line.text === ":::") {
+            if (options.length < 2) return null;
+            return { raw: source.slice(0, line.next), question, options };
+        }
+
+        if (!line.text.trim()) {
+            if (!line.hasNewline) return null;
+            cursor = line.next;
+            continue;
+        }
+
+        if (!line.text.startsWith("- ")) return null;
+
+        const option = line.text.slice(2).trim();
+        if (!option || !line.hasNewline) return null;
+
+        options.push(option);
+        cursor = line.next;
+    }
+
+    return null;
+}
 
 function findCompletedPoll(doc: ProseMirrorNode, cursorPos: number): PollCandidate | null {
     const $cursor = doc.resolve(cursorPos);
@@ -145,6 +190,66 @@ export const pollInputDetector = Extension.create<PollInputDetectorOptions>({
     addProseMirrorPlugins() {
         const { onCreatePoll, onDeletePoll, onConversionError } = this.options;
         const editor = this.editor;
+        const convertPendingPoll = async (question: string, options: string[], pendingId: string) => {
+            let created: Awaited<ReturnType<typeof onCreatePoll>> | undefined;
+
+            try {
+                created = await onCreatePoll(question, options);
+
+                if (editor.isDestroyed) {
+                    throw new Error("Editor was destroyed while creating the poll.");
+                }
+
+                const state = editor.state;
+                const matches: Array<{ position: number; node: ProseMirrorNode }> = [];
+
+                state.doc.descendants((node, position) => {
+                    if (node.type.name === "pollBlock" && node.attrs["pendingId"] === pendingId) {
+                        matches.push({ position, node });
+                    }
+                });
+
+                if (matches.length !== 1) {
+                    throw new Error(`Expected one pending poll block; found ${matches.length}.`);
+                }
+
+                const pending = matches[0];
+                if (!pending) throw new Error("Pending poll block was not found.");
+
+                const pollType = state.schema.nodes["poll"];
+                if (!pollType) throw new Error("The poll node is not registered.");
+
+                const livePoll = pollType.create({
+                    pollId: created.pollId,
+                    question,
+                    options: created.options,
+                });
+
+                editor.view.dispatch(
+                    state.tr.replaceWith(
+                        pending.position,
+                        pending.position + pending.node.nodeSize,
+                        livePoll,
+                    ),
+                );
+            } catch (error: unknown) {
+                console.error("Failed to create or replace poll:", error);
+
+                if (!created) {
+                    onConversionError("Poll creation failed. The poll block was kept in the document.");
+                    return;
+                }
+
+                try {
+                    await onDeletePoll(created.pollId);
+                    onConversionError("The poll couldn't be added to the document, so the unused poll was removed.");
+                } catch (cleanupError: unknown) {
+                    console.error("Failed to clean up the created poll:", cleanupError);
+                    onConversionError("The poll was created but couldn't be added or removed. Please contact support.");
+                }
+            }
+        };
+
         return [
             new Plugin({
                 props: {
@@ -175,69 +280,28 @@ export const pollInputDetector = Extension.create<PollInputDetectorOptions>({
 
                         view.dispatch(tr);
 
-                        void (async () => {
-                            let created: Awaited<ReturnType<typeof onCreatePoll>> | undefined;
+                        void convertPendingPoll(candidate.question, candidate.options, pendingId);
+                        return true;
+                    },
+                    handlePaste(view, event) {
+                        const source = event.clipboardData?.getData("text/plain");
+                        if (!source) return false;
 
-                            try {
-                                created = await onCreatePoll(candidate.question, candidate.options);
+                        const candidate = parsePollBlock(source);
+                        if (!candidate || candidate.raw.trimEnd() !== source.trim()) return false;
 
-                                if (editor.isDestroyed) {
-                                    throw new Error("Editor was destroyed while creating the poll.");
-                                }
+                        const pollBlockType = view.state.schema.nodes["pollBlock"];
+                        if (!pollBlockType) throw new Error("The pollblock node is not registered.");
 
-                                const state = editor.state;
-                                const matches: Array<{ position: number; node: ProseMirrorNode }> = [];
+                        const pendingId = crypto.randomUUID();
+                        const pendingNode = pollBlockType.create({
+                            question: candidate.question,
+                            options: candidate.options,
+                            pendingId,
+                        });
 
-                                state.doc.descendants((node, position) => {
-                                    if (node.type.name === "pollBlock" && node.attrs["pendingId"] === pendingId) {
-                                        matches.push({ position, node });
-                                    }
-                                });
-
-                                if (matches.length !== 1) {
-                                    throw new Error(`Expected one pending poll block; found ${matches.length}.`);
-                                }
-
-                                const pending = matches[0];
-                                if (!pending) throw new Error("Pending poll block was not found.");
-
-                                const pollType = state.schema.nodes["poll"];
-                                if (!pollType) throw new Error("The poll node is not registered.");
-
-                                const livePoll = pollType.create({
-                                    pollId: created.pollId,
-                                    question: candidate.question,
-                                    options: created.options,
-                                });
-
-                                editor.view.dispatch(
-                                    state.tr.replaceWith(
-                                        pending.position,
-                                        pending.position + pending.node.nodeSize,
-                                        livePoll,
-                                    ),
-                                );
-                            } catch (error: unknown) {
-                                console.error("Failed to create or replace poll:", error);
-
-                                if (!created) {
-                                    onConversionError("Poll creation failed. The poll block was kept in the document.");
-                                    return;
-                                }
-
-                                try {
-                                    await onDeletePoll(created.pollId);
-                                    onConversionError(
-                                        "The poll couldn't be added to the document, so the unused poll was removed.",
-                                    );
-                                } catch (cleanupError: unknown) {
-                                    console.error("Failed to clean up the created poll:", cleanupError);
-                                    onConversionError(
-                                        "The poll was created but couldn't be added or removed. Please contact support.",
-                                    );
-                                }
-                            }
-                        })();
+                        view.dispatch(view.state.tr.replaceSelectionWith(pendingNode));
+                        void convertPendingPoll(candidate.question, candidate.options, pendingId);
 
                         return true;
                     },
@@ -522,43 +586,13 @@ export const pollBlockNode = Node.create({
         level: "block",
         start: ":::poll",
         tokenize(src) {
-            // Match ==text== at the start of src
-            const header = readLine(src, 0);
-            const opener = ':::poll "';
+            const candidate = parsePollBlock(src);
+            if (!candidate) return undefined;
 
-            if (!header.hasNewline || !header.text.startsWith(opener) || !header.text.endsWith('"')) {
-                return undefined;
-            }
-
-            const question = header.text.slice(opener.length, -1).trim();
-            if (!question || question.includes('"')) return undefined;
-
-            const options: string[] = [];
-            let cursor = header.next;
-
-            while (cursor < src.length) {
-                const line = readLine(src, cursor);
-
-                if (line.text === ":::") {
-                    if (options.length < 2) return undefined;
-
-                    return {
-                        type: "pollBlock",
-                        raw: src.slice(0, line.next),
-                        question,
-                        options,
-                    };
-                }
-
-                if (!line.text.startsWith("- ")) return undefined;
-
-                const option = line.text.slice(2).trim();
-                if (!option) return undefined;
-                options.push(option);
-                if (!line.hasNewline) return undefined;
-                cursor = line.next;
-            }
-            return undefined;
+            return {
+                type: "pollBlock",
+                ...candidate,
+            };
         },
     },
 
