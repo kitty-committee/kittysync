@@ -20,10 +20,8 @@ import { type WebSocket } from "@fastify/websocket";
 import { Hocuspocus } from "@hocuspocus/server";
 import { authenticationHook } from "../util.ts";
 import type { DatabaseClient } from "../app.ts";
-import type { Queue } from "bullmq";
 import Fastify from "fastify";
 import * as z from "zod";
-import * as Y from "yjs";
 
 /** The amount of time of inactivity for AI jobs to be scheduled */
 const IDLE_MS = 10_000;
@@ -45,7 +43,7 @@ export function createHocuspocus(db: DatabaseClient, agents: AgentHandler): Hocu
     return new Hocuspocus<{ user: UserDb }>({
         extensions: [
             new Logger(),
-            new HocusRedis(configuration.redis),
+            new HocusRedis({ host: configuration.redisHost }),
             new Database({
                 fetch: (payload: fetchPayload<{ user: UserDb }>) => dbFetch(db, payload),
                 store: (payload: storePayload<{ user: UserDb }>) => dbStore(db, payload),
