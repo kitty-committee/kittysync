@@ -13,6 +13,7 @@
     } from "@fortawesome/free-solid-svg-icons";
     import { faFileLines } from "@fortawesome/free-regular-svg-icons";
     import { KittySyncEditor } from "./editor.svelte.js";
+    import AiFormatter from "./AiFormatter.svelte";
     import { slide } from "svelte/transition";
     import ChatBox from "./ChatBox.svelte";
     import { goto } from "$app/navigation";
@@ -179,6 +180,11 @@
                     editor.editor.chain().focus().toggleHeading({ level: 5 }).run();
                 }}
                 disabled={!editor.ready}><Fa icon={faHeading} />5</button>
+            <AiFormatter
+                documentId={data.document.id}
+                getMarkdown={() => editor.editor.getMarkdown()}
+                onFormatted={(markdown) => editor.editor.commands.setContent(markdown, { contentType: "markdown" })}
+                disabled={!editor.ready || !editor.editable} />
         {/if}
         <button
             class="editor-button"

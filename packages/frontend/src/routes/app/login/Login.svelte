@@ -13,7 +13,7 @@
     let error = $state();
 </script>
 
-<div class="form-container">
+<div class="align-vertical-center-col">
     <form
         method="POST"
         use:enhance={async ({ formData, cancel }) => {
@@ -51,23 +51,59 @@
                 }
             }
         }}>
-        <div class="login-div">
+        <div class="form-div vertical-flex">
             <h1>Login</h1>
+            <br />
             <p>Please enter your details below to login</p>
+            <br />
 
             <p>Did you mean to sign-up instead? Click <a href={resolve("/app/signup")}>here!</a></p>
+            <br />
 
-            <label for="name">Username</label>
-            <input type="text" placeholder="Enter Username" name="name" id="name" required /><br />
-
-            <label for="password">Password</label>
-            <input type="password" placeholder="Enter Password" name="password" id="password" required /><br />
+            <div class="input-container vertical-flex">
+                <label for="name">Username</label>
+                <input type="text" placeholder="Enter Username" name="name" id="name" required />
+            </div>
+            <br />
+            <div class="input-container vertical-flex">
+                <label for="password">Password</label>
+                <input type="password" placeholder="Enter Password" name="password" id="password" required />
+            </div>
+            <br />
 
             <ZodIssues {issues} />
             {error}
-            <div class="button-container">
-                <button type="submit" class="loginbtn">Login</button>
-            </div>
+            <button class="button" type="submit">Login</button>
         </div>
     </form>
 </div>
+
+<style>
+    .form-div {
+        padding: 30px 20px 20px 40px;
+        background-color: var(--base);
+        border-width: 1px;
+        border-style: solid;
+        border-color: var(--text);
+    }
+
+    .input-container {
+        width: 200px;
+    }
+
+    .button {
+        min-width: 35px;
+        min-height: 35px;
+        max-width: 50px;
+        max-height: 35px;
+        border: none;
+        font-size: 1em;
+        border-radius: 100%;
+        white-space: nowrap;
+        background-color: transparent;
+    }
+
+    .button:hover {
+        background-color: var(--surface0);
+    }
+</style>

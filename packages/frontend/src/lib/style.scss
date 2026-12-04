@@ -20,6 +20,10 @@ button {
     padding: 0;
 }
 
+a {
+    color: var(--blue);
+}
+
 .vertical-flex {
     display: flex;
     flex-direction: column;

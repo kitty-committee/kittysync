@@ -3,6 +3,7 @@ import { type TokenProvider, JwtTokenProvider } from "./auth/session/session-tok
 import { register as registerDocuments } from "./documents/documents.routes.ts";
 import { register as registerAuth } from "./auth/auth.routes.ts";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
+import { formatRoutes } from "./agent/format-routes.ts";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { chatRoutes } from "./agent/chat-routes.ts";
 import { configuration } from "./configuration.ts";
@@ -56,6 +57,7 @@ export async function createApp() {
     await app.register(fastifyCookie);
     await app.register(websocket);
     await app.register(chatRoutes);
+    await app.register(formatRoutes);
 
     await app.register(staticFastify, {
         root: fileURLToPath(new URL("../public", import.meta.url)),
