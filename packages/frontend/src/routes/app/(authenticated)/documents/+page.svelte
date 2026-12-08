@@ -51,10 +51,8 @@
             url: "/api/collaboration",
             name: GLOBAL_PRESENCE_DOCUMENT,
 
-            onAwarenessUpdate({ states }) {
+            onAwarenessUpdate() {
                 userCount = provider.awareness === null ? -1 : provider.awareness.states.size;
-                console.log(provider.awareness!.states);
-                console.log(states);
             },
 
             onDisconnect() {
