@@ -231,26 +231,26 @@ This model describes the following system:
 	\item A client updates their awareness map
 	\item This update is sent to the server
 	\item The server then validates the update with the following steps
-		\begin{enumerate}
-		\item Check that all updated steps match the expected schema. If this check fails,
-	      any offending updates are dropped.
-		\item If a previous state exists for the client, check that the user specified in the old state matches
-	      the user specified in the new state. If this check fails, drop any offending updates.
-		\item For each removed client in this update, check that the user of the client being removed matches
-	      the user in the current context, if this fails, the entire update is rejected.
-		\end{enumerate}
-	
+	      \begin{enumerate}
+		      \item Check that all updated steps match the expected schema. If this check fails,
+		            any offending updates are dropped.
+		      \item If a previous state exists for the client, check that the user specified in the old state matches
+		            the user specified in the new state. If this check fails, drop any offending updates.
+		      \item For each removed client in this update, check that the user of the client being removed matches
+		            the user in the current context, if this fails, the entire update is rejected.
+	      \end{enumerate}
+
 	\item The server then propogates the update to all connected clients and the Redis it is connected to
 	\item The Redis then propogates the uppdate to all other Server nodes
 	\item Then Those Servers propogate the update to their clients
-	
+
 \end{enumerate}
 
 The validation steps ensure that an authenticated client cannot modify an awareness state which is not
 their own, and that a client can only remove themselves from the awareness state.
 
 \subsection{Structural model}
-\begin{tikzpicture}
+\begin{tikzpicture}[trim left=-6cm]
 	\node[circle, draw] (redis) {redis};
 	\node[circle, draw, below left=2cm of redis] (node0) {Node};
 	\node[below right=of redis] (node1) {$\ldots$};
@@ -260,7 +260,7 @@ their own, and that a client can only remove themselves from the awareness state
 
 	\node[circle, draw, right=2cm of redis] (update) {Update};
 	\draw[->] (redis) -- (update) node [midway, fill=white] {issued};
-	
+
 	\node [above=1.5cm of update] (updateMap) {(Client,AwarenessState)};
 	\node [right=2c m of update] (originate) {Client};
 
@@ -292,33 +292,33 @@ their own, and that a client can only remove themselves from the awareness state
 
 	\draw[->] (awarenessState) -- (user) node [midway, fill=white] {user};
 	\draw[->] (awarenessState) -- (cursorPosition) node [midway, fill=white] {cursor};
-	
+
 \end{tikzpicture}
 
 \subsection{Actions}
 
 \begin{definition}{UserUpdatesMap}
-	A user updates their map and is then validated, if valid the update 
+	A user updates their map and is then validated, if valid the update
 	is added to the queue relation on the node, paired with every
-	other client connected to the node and the Redis intstance, 
+	other client connected to the node and the Redis intstance,
 	it then updates its own map with the one from the update.
 \end{definition}
 
 \begin{definition}{NodeUpdatesRedis}
-	If the Redis instance is in a node's queue, the node adds the update to the 
+	If the Redis instance is in a node's queue, the node adds the update to the
 	Redis instances queue relation, paired with all other nodes connected to the redis.
 	The Redis,Update pair is then removed from the node's queue.
 \end{definition}
 
 \begin{definition}{RedisDeliver}
-	Redis delivers an update to a node if that node is in its queue, 
+	Redis delivers an update to a node if that node is in its queue,
 	the node then updates its map with the one contained in the update.
 	The update is then added to the nodes queue relation, paired with all clients connected to that node.
 	The Node,Update pair is then removed from the Redis' queue.
 \end{definition}
 
 \begin{definition}{NodeDeliver}
-	A node delivers an update to a client if that client is in its queue, 
+	A node delivers an update to a client if that client is in its queue,
 	the code then updates its map with the one contained in the update.
 	The Client,Update pair is then removed from the node's queue.
 \end{definition}
@@ -367,7 +367,7 @@ syntactic methods of posing increasingly close-ended questions to large language
   03. check stringMessagesCauseDisconnect    	0       UNSAT
   \end{lstlisting}
 
-  \subsection{Awareness}
+	\subsection{Awareness}
 	\begin{lstlisting}
   00. check eventuallyConsistent   	0       UNSAT
   01. check emptyQueueConsistency   	0       UNSAT
