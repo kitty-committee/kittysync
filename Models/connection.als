@@ -167,7 +167,7 @@ pred sendMessage [c : Client, n : Node, m : Message] {
     refused' = refused
     handledMessages' = handledMessages + n -> m
     messages' = messages - c -> m
-    m in StringMessage implies { disconnect[c, n] } else { clients' = clients }
+    m in StringMessage implies { clients' = clients - n -> c } else { clients' = clients }
 }
 
 
