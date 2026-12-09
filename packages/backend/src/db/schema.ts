@@ -1,4 +1,4 @@
-import { pgTable, uuid, varchar, bytea, char } from "drizzle-orm/pg-core";
+import { pgTable, uuid, varchar, bytea, char, text } from "drizzle-orm/pg-core";
 
 export const usersTable = pgTable("users", {
     id: uuid().primaryKey().notNull().defaultRandom(),
@@ -9,11 +9,13 @@ export const usersTable = pgTable("users", {
 
 /**
     Define the documents table
-    contsains the following columns:
+    contains the following columns:
     - id: UUID, primary key, not null, default random
     - title: varchar(255), not null
-    - content: text(), not null, defaults to an empty string
+    - body: text, not null, defaults to empty string (used for full-text search)
     - authorId: UUID, not null, references users.id, on delete cascade
+    - yDocState: binary Yjs document state
+    - tsv: tsvector (generated, not managed by Drizzle - see migration)
 */
 export const documentsTable = pgTable("documents", {
     id: uuid().primaryKey().notNull().defaultRandom(),
@@ -22,6 +24,7 @@ export const documentsTable = pgTable("documents", {
         .notNull()
         .references(() => usersTable.id, { onDelete: "cascade" }),
     yDocState: bytea(),
+    body: text().notNull().default(""),
 });
 
 export type InsertUser = typeof usersTable.$inferInsert;

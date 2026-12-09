@@ -6,5 +6,5 @@ allowBuilds:
     esbuild: true
     msgpackr-extract: true
 permissions:
-  drizzle-kit:
-    skills: true
+    drizzle-kit:
+        skills: true

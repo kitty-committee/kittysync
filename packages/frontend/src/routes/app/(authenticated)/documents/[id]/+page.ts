@@ -1,10 +1,10 @@
+import type { DocumentDb } from "@kittysync/common";
 import type { PageLoad } from "./$types";
 import { error } from "@sveltejs/kit";
 import { fetchApi } from "#lib";
-import type { DocumentDb } from "@kittysync/common";
 
 export const load: PageLoad = async ({ params, fetch }) => {
-    const response = await fetchApi(fetch, `documents/${params.id}`)
+    const response = await fetchApi(fetch, `documents/${params.id}`);
     switch (response.status) {
         case 200:
             break;
@@ -16,9 +16,10 @@ export const load: PageLoad = async ({ params, fetch }) => {
             throw error(500, "Failed to fetch document");
     }
 
-    const data = await response.json() as DocumentDb[]
-    if (data.length != 1) { error(500, "Failed to fetch document") }
-
+    const data = (await response.json()) as DocumentDb[];
+    if (data.length != 1) {
+        error(500, "Failed to fetch document");
+    }
 
     return {
         document: data[0],

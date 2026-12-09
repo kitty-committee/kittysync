@@ -7,26 +7,19 @@ import {
     SOCKET_ERROR_UNSUPPORTED_MESSAGE,
 } from "@kittysync/common";
 import { NotAuthenticated, DocumentNotFound, UpdateForbidden } from "./errors.ts";
+import { AGENT_AUDIT_DELAY, AGENT_CONTEXT } from "../agent/handler.ts";
 import type { fetchPayload, storePayload } from "@hocuspocus/server";
 import { Redis as HocusRedis } from "@hocuspocus/extension-redis";
 import { getDocuments } from "../documents/get.handler.ts";
 import { Database } from "@hocuspocus/extension-database";
-import type { AgentHandler } from "../agent/handler.ts";
+import Fastify, { type FastifyInstance } from "fastify";
 import { store as dbStore } from "./database/store.ts";
 import { fetch as dbFetch } from "./database/fetch.ts";
 import { Logger } from "@hocuspocus/extension-logger";
-import { configuration } from "../configuration.ts";
 import { type WebSocket } from "@fastify/websocket";
 import { Hocuspocus } from "@hocuspocus/server";
 import { authenticationHook } from "../util.ts";
-import type { DatabaseClient } from "../app.ts";
-import type { Queue } from "bullmq";
-import Fastify from "fastify";
 import * as z from "zod";
-import * as Y from "yjs";
-
-/** The amount of time of inactivity for AI jobs to be scheduled */
-const IDLE_MS = 10_000;
 
 // Grrrrrrr
 // Had to do this to get around some annoying type problems in @hocuspocus/server
@@ -41,14 +34,14 @@ const clientConnections: Map<WebSocket, ClientConnection> = new Map<WebSocket, C
 /** Maps documents to their idle timer */
 const idleTimers = new Map<string, NodeJS.Timeout>();
 
-export function createHocuspocus(db: DatabaseClient, agents: AgentHandler): Hocuspocus<{ user: UserDb }> {
+export function createHocuspocus(app: FastifyInstance): Hocuspocus<{ user: UserDb }> {
     return new Hocuspocus<{ user: UserDb }>({
         extensions: [
             new Logger(),
-            new HocusRedis(configuration.redis),
+            new HocusRedis(app.redis.duplicate()),
             new Database({
-                fetch: (payload: fetchPayload<{ user: UserDb }>) => dbFetch(db, payload),
-                store: (payload: storePayload<{ user: UserDb }>) => dbStore(db, payload),
+                fetch: (payload: fetchPayload<{ user: UserDb }>) => dbFetch(app.db, payload),
+                store: (payload: storePayload<{ user: UserDb }>) => dbStore(app.db, payload),
             }),
         ],
 
@@ -66,7 +59,7 @@ export function createHocuspocus(db: DatabaseClient, agents: AgentHandler): Hocu
                 // which does not proceed once an error is received.
                 const docId = z.uuid().safeParse(documentName);
                 if (!docId.success) throw new DocumentNotFound();
-                const docs = await getDocuments(db, docId.data);
+                const docs = await getDocuments(app.db, docId.data);
                 if (docs.length === 0) {
                     throw new DocumentNotFound();
                 }
@@ -124,16 +117,16 @@ export function createHocuspocus(db: DatabaseClient, agents: AgentHandler): Hocu
         },
 
         // eslint-disable-next-line @typescript-eslint/require-await
-        async onChange({ documentName, document }) {
-            // todo: don't schedule agent jobs if the change was made by an agent
+        async onChange({ documentName, document, context }) {
+            if (context?.user?.id === AGENT_CONTEXT.user.id) return;
 
             clearTimeout(idleTimers.get(documentName));
             idleTimers.set(
                 documentName,
                 setTimeout(() => {
-                    void agents.addJob(documentName, document);
+                    void app.agents.addJob(documentName, document);
                     idleTimers.delete(documentName);
-                }, IDLE_MS),
+                }, AGENT_AUDIT_DELAY),
             );
         },
 

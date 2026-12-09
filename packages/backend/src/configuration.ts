@@ -30,8 +30,6 @@ const env = z
 export const configuration = {
     /// The domain of the application, used for for cookie settings.
     appDomain: env.KITTYSYNC_APP_DOMAIN,
-    /// The host of the Redis server used for session management.
-    redisHost: env.KITTYSYNC_REDIS_HOST,
     /// Indicates whether the application is running in a secure context (HTTPS).
     isSecure: env.KITTYSYNC_IS_SECURE,
     /// The secret key used for signing and verifying JWT tokens.
@@ -44,6 +42,10 @@ export const configuration = {
         database: env.KITTYSYNC_DB_NAME,
         host: env.KITTYSYNC_DB_HOST,
         user: env.KITTYSYNC_DB_USER,
+    },
+    /// Redis configuration settings for connecting to the Redis server.
+    redis: {
+        host: env.KITTYSYNC_REDIS_HOST,
     },
     /// AI service configuration settings for connecting to the AI service.
     ai: {
