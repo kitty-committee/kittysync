@@ -75,11 +75,6 @@
                             onclick={() => chat.regenerate()}><Fa icon={faRotateRight} /></button>
                     {:else if finishReason === "length"}
                         <div class="status">The response reached its output limit.</div>
-                        <button
-                            style="padding: 0px 0px 2px 2px;"
-                            class="user-input-button"
-                            type="button"
-                            onclick={() => chat.regenerate()}><Fa icon={faRotateRight} /></button>
                     {/if}
                 </div>
                 <form

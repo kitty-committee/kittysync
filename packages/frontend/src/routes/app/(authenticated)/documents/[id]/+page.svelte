@@ -192,7 +192,8 @@
             aria-label="Toggle Agent Chat"
             onclick={() => {
                 chatVisible = !chatVisible;
-            }}>
+            }}
+            disabled={!editor.ready}>
             <Fa icon={faMessage} />
         </button>
     </div>
