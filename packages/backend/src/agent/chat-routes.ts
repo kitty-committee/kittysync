@@ -29,7 +29,7 @@ let activeChats = 0; // simple per-node limit so chat cannot take every GPU slot
 const MAX_ACTIVE_CHATS = 2;
 
 export const chatRoutes: FastifyPluginCallback = (app, _opts, done) => {
-    app.post("/api/document/:id/chat", { preHandler: authenticationHook }, async (request, reply) => {
+    app.post("/api/documents/:id/chat", { preHandler: authenticationHook }, async (request, reply) => {
         // 1. Validate input
         const params = paramsSchema.safeParse(request.params);
         const body = bodySchema.safeParse(request.body);

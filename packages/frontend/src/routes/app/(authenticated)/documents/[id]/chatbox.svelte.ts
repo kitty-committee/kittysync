@@ -8,7 +8,7 @@ export function createDocumentChat(
 ) {
     return new Chat({
         transport: new DefaultChatTransport({
-            api: `/api/document/${encodeURIComponent(documentId)}/chat`,
+            api: `/api/documents/${encodeURIComponent(documentId)}/chat`,
             credentials: "same-origin",
             prepareSendMessagesRequest: ({ messages }) => ({
                 body: {
