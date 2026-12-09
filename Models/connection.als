@@ -69,7 +69,7 @@ pred stutter {
  * Set a client to start connecting to a node
  */
 pred startConnecting [c : Client, n : Node] {
-  c not in n.connecting
+  c not in Node.(connecting + clients)
   c not in n.refused
   connectionAttempts' = connectionAttempts ++ c -> 0
   connecting' = connecting + n -> c
