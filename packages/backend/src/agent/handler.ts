@@ -3,9 +3,9 @@ import { generateText, type JSONContent } from "@tiptap/core";
 import { TiptapTransformer } from "@hocuspocus/transformer";
 import { editorExtensions } from "@kittysync/common";
 import { configuration } from "../configuration.ts";
+import type { FastifyInstance } from "fastify";
 import { Job, Queue, Worker } from "bullmq";
-import { createHash } from "node:crypto";
-import { Redis } from "ioredis";
+import { createHash } from "crypto";
 import * as Y from "yjs";
 
 const QUEUE_NAME = "ai";
@@ -15,16 +15,16 @@ export class AgentHandler {
     private worker: Worker;
     private queue: Queue;
 
-    public constructor(private readonly redis: Redis) {
-        this.queue = new Queue(QUEUE_NAME, { connection: redis });
-        this.worker = new Worker(QUEUE_NAME, this.process, { connection: redis });
+    public constructor(private readonly app: FastifyInstance) {
+        this.queue = new Queue(QUEUE_NAME, { connection: this.app.redis.duplicate() });
+        this.worker = new Worker(QUEUE_NAME, this.process, { connection: this.app.redis.duplicate() });
 
         this.model = createOpenAICompatible({
             name: "llama-swap",
-            baseURL: configuration.ai.baseUrl,
-            apiKey: configuration.ai.apiKey,
+            baseURL: configuration.ai!.baseUrl,
+            apiKey: configuration.ai!.apiKey,
             supportsStructuredOutputs: true,
-        })(configuration.ai.model);
+        })(configuration.ai!.model);
     }
 
     // eslint-disable-next-line @typescript-eslint/require-await
@@ -43,7 +43,7 @@ export class AgentHandler {
     public async addJob(name: string, document: Y.Doc): Promise<void> {
         const snapshot = extractText(document);
         const hash = hashContent(snapshot);
-        if (hash === (await this.redis.get(`agent:hash:${name}`))) return;
+        if (hash === (await this.app.redis.get(`agent:hash:${name}`))) return;
 
         await this.queue.add(
             "audit",

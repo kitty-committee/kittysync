@@ -24,8 +24,8 @@ declare module "fastify" {
     interface FastifyInstance {
         redis: Redis;
         db: DatabaseClient;
+        agents: AgentHandler | null;
         tokenProvider: TokenProvider;
-        agents: AgentHandler;
         hocuspocus: Hocuspocus<{ user: UserDb }>;
     }
 
@@ -41,17 +41,18 @@ export async function createApp() {
     });
     const pool = new Pool(configuration.database);
     const db = drizzle({ client: pool });
-
     await migrate(db, { migrationsFolder: fileURLToPath(new URL("../drizzle", import.meta.url)) });
+    app.decorate("db", db);
 
     const redis = new Redis(6379, configuration.redisHost, { maxRetriesPerRequest: null });
-    const agents = new AgentHandler(redis);
-    const hocuspocus = createHocuspocus(db, agents);
-
-    app.decorate("db", db);
     app.decorate("redis", redis);
-    app.decorate("hocuspocus", hocuspocus);
+
+    const agents = configuration.ai === null ? null : new AgentHandler(app);
     app.decorate("agents", agents);
+
+    const hocuspocus = createHocuspocus(app);
+    app.decorate("hocuspocus", hocuspocus);
+
     app.decorate("tokenProvider", new JwtTokenProvider());
 
     await app.register(fastifyCookie);
@@ -77,9 +78,9 @@ export async function createApp() {
     await app.register(registerHocus);
 
     app.addHook("onClose", async () => {
+        if (agents !== null) await agents.close();
         hocuspocus.closeConnections();
         hocuspocus.flushPendingStores();
-        await agents.close();
         await redis.quit();
         await pool.end();
     });

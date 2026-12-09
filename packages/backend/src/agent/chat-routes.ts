@@ -30,6 +30,8 @@ const MAX_ACTIVE_CHATS = 2;
 
 export const chatRoutes: FastifyPluginCallback = (app, _opts, done) => {
     app.post("/api/documents/:id/chat", { preHandler: authenticationHook }, async (request, reply) => {
+        if (!request.server.agents) return reply.code(503).send({ error: "AI agent is not available" });
+
         // 1. Validate input
         const params = paramsSchema.safeParse(request.params);
         const body = bodySchema.safeParse(request.body);

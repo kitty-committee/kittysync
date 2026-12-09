@@ -20,6 +20,8 @@ Do not invent or omit information. Return only the reformatted Markdown.`;
 
 export const formatRoutes: FastifyPluginCallback = (app, _opts, done) => {
     app.post("/api/document/:id/format", { preHandler: authenticationHook }, async (request, reply) => {
+        if (!request.server.agents) return reply.code(503).send({ error: "AI agent is not available" });
+
         if (!request.user) {
             return reply.code(401).send({ error: "Not signed in" });
         }
