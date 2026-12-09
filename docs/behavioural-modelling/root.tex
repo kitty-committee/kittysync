@@ -6,6 +6,36 @@
 \usepackage{tikz}
 \usetikzlibrary{fit, calc, positioning, shapes.geometric}
 \usepackage{listings}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{parskip}
+
+\lstdefinelanguage{Alloy}{
+  morekeywords={sig,abstract,one,lone,some,set,extends,fact,pred,fun,assert,check,run,
+    all,no,disj,let,in,not,and,or,implies,else,iff,always,eventually,after,until,
+    var,for,but,exactly,steps,Int,this,none,univ,open,module},
+  sensitive=true,
+  morecomment=[l]{//},
+  morecomment=[s]{/*}{*/},
+}
+\lstset{
+  language=Alloy,
+  basicstyle=\ttfamily\footnotesize,
+  keywordstyle=\color{blue!60!black}\bfseries,
+  commentstyle=\color{green!40!black}\itshape,
+  frame=single,
+  rulecolor=\color{black!25},
+  backgroundcolor=\color{black!3},
+  breaklines=true,
+  columns=fullflexible,
+  keepspaces=true,
+  showstringspaces=false,
+  aboveskip=0.8em,
+  belowskip=0.6em,
+}
 
 \title{
   Kittysync --- Structural and Behavioural modelling
@@ -375,5 +405,8 @@ syntactic methods of posing increasingly close-ended questions to large language
   03. run   run$4			1/1	SAT
   \end{lstlisting}
 
+	\section{AI Logs}
+
+	\include{Alloy-Chat-Export.tex}
 \end{appendices}
 \end{document}
