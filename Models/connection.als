@@ -184,7 +184,7 @@ fact {
   all n : Node, c : Client | always ( c in n.connecting  implies eventually (c not in n.connecting) )
 }
 fact {
-  all n : Node, c : Client | always ( c not in n.connecting  implies eventually ((c in n.connecting) or (c in n.refused)) )
+  all n : Node, c : Client | always ( (c not in n.connecting and c not in Node.clients)  implies eventually ((c in n.connecting) or (c in n.refused)) )
 }
 
 assert validTokensWillEventuallyConnect {
