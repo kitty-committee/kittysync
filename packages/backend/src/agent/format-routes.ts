@@ -1,6 +1,5 @@
 import type { FastifyPluginCallback } from "fastify";
 import { authenticationHook } from "../util.ts";
-import { randomUUID } from "node:crypto";
 import { generateText } from "ai";
 import * as z from "zod";
 
@@ -60,25 +59,6 @@ export const formatRoutes: FastifyPluginCallback = (app, _opts, done) => {
             return reply.code(400).send({ error: "Invalid request" });
         }
 
-        const FORMAT_LOCK_TTL_MS = 120_000;
-
-        const releaseLockScript = `
-    if redis.call("GET", KEYS[1]) == ARGV[1] then
-        return redis.call("DEL", KEYS[1])
-    end
-    return 0
-`;
-
-        // Inside the validated route handler, before generateText:
-        const lockKey = `agent:format:${params.data.id}`;
-        const lockToken = randomUUID();
-
-        const acquired = await request.server.redis.set(lockKey, lockToken, "PX", FORMAT_LOCK_TTL_MS, "NX");
-
-        if (acquired !== "OK") {
-            return reply.code(409).send({ error: "This document is already being formatted" });
-        }
-
         try {
             const { text, finishReason } = await generateText({
                 model: request.server.agents.model,
@@ -106,15 +86,6 @@ export const formatRoutes: FastifyPluginCallback = (app, _opts, done) => {
         } catch (error) {
             request.log.error({ err: error, documentId: params.data.id }, "Failed to format document");
             return reply.code(502).send({ error: "Unable to format document" });
-        } finally {
-            try {
-                const released = await request.server.redis.eval(releaseLockScript, 1, lockKey, lockToken);
-                if (released !== 1) {
-                    request.log.warn({ documentId: params.data.id }, "Formatting lock expired or was already released");
-                }
-            } catch (error) {
-                request.log.error({ err: error, documentId: params.data.id }, "Failed to release formatting lock");
-            }
         }
     });
 

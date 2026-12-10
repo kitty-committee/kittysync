@@ -16,6 +16,7 @@ export const awarenessEditorStateSchema = z.object({
 
 export const awarenessStateSchema = z.object({
     cursor: z.any().optional(), // handled by tiptap
+    formatting: z.boolean().optional(),
     user: userDbSchema,
 });
 

@@ -72,6 +72,7 @@ export class KittySyncEditor {
     private _provider: HocuspocusProvider | null;
     public error: string | null = $state(null);
     public peers: EditorPeer[] = $state([]);
+    public formattingInProgress = $state(false);
     public connected: boolean = $state(false);
     public loaded: boolean = $state(false);
     public pollResults: Record<string, PollResult> = $state({});
@@ -259,6 +260,7 @@ export class KittySyncEditor {
                     this.loaded = false;
                     this._editor = null;
                     this.peers = [];
+                    this.formattingInProgress = false;
                 };
             });
     };
@@ -417,6 +419,7 @@ export class KittySyncEditor {
         }
 
         const peers: EditorPeer[] = [];
+        let formattingInProgress = false;
 
         for (const [clientId, s] of this.provider.awareness.getStates()) {
             if (typeof s !== "object" || s === null || !("user" in s) || s["user"] == null) {
@@ -431,10 +434,22 @@ export class KittySyncEditor {
                 continue;
             }
 
+            if (state.formatting === true) formattingInProgress = true;
             if (!peers.some((p) => p.name == state.user.name)) peers.push({ clientId, name: state.user.name });
         }
 
         this.peers = peers;
+        this.formattingInProgress = formattingInProgress;
+    };
+
+    public setFormattingInProgress = (formatting: boolean) => {
+        const awareness = this._provider?.awareness;
+        if (!awareness) {
+            console.error("Provider awareness is not available.");
+            return;
+        }
+
+        awareness.setLocalStateField("formatting", formatting);
     };
 
     private republishPresence = () => {

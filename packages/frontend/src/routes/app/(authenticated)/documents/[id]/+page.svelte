@@ -359,15 +359,16 @@
                 disabled={!editor.ready}>
                 <Fa icon={faPoll} />
             </button>
-            {#if getFeatures().ai}
-                <AiFormatter
-                    documentId={data.document.id}
-                    getMarkdown={() => editor.editor.getMarkdown()}
-                    onFormatted={(markdown) => editor.editor.commands.setContent(markdown, { contentType: "markdown" })}
-                    disabled={!editor.ready || !editor.editable} />
-            {/if}
         {/if}
         {#if getFeatures().ai}
+            <AiFormatter
+                documentId={data.document.id}
+                getMarkdown={() => editor.editor.getMarkdown()}
+                onFormatted={(markdown) => editor.editor.commands.setContent(markdown, { contentType: "markdown" })}
+                formattingActive={editor.formattingInProgress}
+                onFormattingChange={(active) => editor.setFormattingInProgress(active)}
+                showButton={editor.editable}
+                disabled={!editor.ready || !editor.editable} />
             <button
                 class="editor-button"
                 title="Toggle Agent Chat"

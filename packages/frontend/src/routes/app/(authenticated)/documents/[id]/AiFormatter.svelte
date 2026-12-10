@@ -8,11 +8,17 @@
         getMarkdown,
         onFormatted,
         disabled = false,
+        showButton = true,
+        formattingActive,
+        onFormattingChange,
     }: {
         documentId: string;
         getMarkdown: () => string;
         onFormatted: (markdown: string) => void;
         disabled?: boolean;
+        showButton?: boolean;
+        formattingActive: boolean;
+        onFormattingChange: (active: boolean) => void;
     } = $props();
 
     let isFormatting = $state(false);
@@ -34,6 +40,7 @@
 
         isFormatting = true;
         try {
+            onFormattingChange(true);
             const response = await fetch(`/api/document/${encodeURIComponent(documentId)}/format`, {
                 method: "POST",
                 credentials: "same-origin",
@@ -69,22 +76,38 @@
             alert("Unable to format the document. Please try again.");
         } finally {
             isFormatting = false;
+            onFormattingChange(false);
         }
     }
 </script>
 
-<button
-    class="editor-button"
-    title="Reformat Document"
-    type="button"
-    onclick={formatDocument}
-    disabled={disabled || isFormatting}>
-    {#if isFormatting}
-        <Fa icon={faRotateRight} />
-    {:else}
-        <Fa icon={faWandMagicSparkles} />
-    {/if}
-</button>
+{#if showButton}
+    <button
+        class="editor-button"
+        title="Reformat Document"
+        type="button"
+        onclick={formatDocument}
+        disabled={disabled || isFormatting}>
+        {#if isFormatting}
+            <Fa icon={faRotateRight} />
+        {:else}
+            <Fa icon={faWandMagicSparkles} />
+        {/if}
+    </button>
+{/if}
+
+{#if formattingActive}
+    <div class="formatting-overlay" role="status">
+        <div class="formatting-status">
+            <span class="wand-track" aria-hidden="true">
+                <span class="wand-path">
+                    <span class="wand-icon"><Fa icon={faWandMagicSparkles} /></span>
+                </span>
+            </span>
+            <span class="formatting-message">✨ Agent is formatting document</span>
+        </div>
+    </div>
+{/if}
 
 <style>
     .editor-button {
@@ -111,5 +134,70 @@
     .editor-button:disabled:hover {
         background-color: transparent;
         cursor: default;
+    }
+
+    .formatting-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 10000;
+        display: grid;
+        place-items: center;
+        background: rgb(17 17 27 / 88%);
+        color: var(--text);
+    }
+
+    .formatting-status {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 1.5rem;
+        font-size: 1.125rem;
+        font-weight: 600;
+        text-align: center;
+    }
+
+    .wand-track {
+        position: relative;
+        display: grid;
+        width: 14rem;
+        height: 7rem;
+        place-items: center;
+    }
+
+    .wand-path {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: 0;
+        height: 0;
+        offset-path: path("M 0 0 C 0 -38 56 -38 56 0 C 56 38 0 38 0 0 C 0 -38 -56 -38 -56 0 C -56 38 0 38 0 0");
+        offset-anchor: 0 0;
+        offset-rotate: 0deg;
+        animation: figure-eight 3.8s ease-in-out infinite;
+    }
+
+    .wand-icon {
+        position: absolute;
+        left: 0;
+        top: 0;
+        transform: translate(-50%, -50%);
+        color: var(--yellow);
+        font-size: 4rem;
+    }
+
+    @keyframes figure-eight {
+        from {
+            offset-distance: 0%;
+        }
+
+        to {
+            offset-distance: 100%;
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .wand-path {
+            animation: none;
+        }
     }
 </style>
