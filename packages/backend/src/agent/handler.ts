@@ -1,7 +1,7 @@
+import { editorExtensions, pollBlockNode, pollNodeSchema } from "@kittysync/common";
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { generateText, type JSONContent } from "@tiptap/core";
 import { TiptapTransformer } from "@hocuspocus/transformer";
-import { editorExtensions } from "@kittysync/common";
 import { configuration } from "../configuration.ts";
 import type { FastifyInstance } from "fastify";
 import { Job, Queue, Worker } from "bullmq";
@@ -10,6 +10,8 @@ import { createHash } from "crypto";
 import * as Y from "yjs";
 
 const QUEUE_NAME = "ai";
+
+export const agentEditorExtensions = [...editorExtensions, pollNodeSchema, pollBlockNode];
 
 export class AgentHandler {
     public readonly model: ReturnType<ReturnType<typeof createOpenAICompatible>>;
@@ -73,7 +75,7 @@ const MAX_CHARS = 30_000;
 
 export function extractText(doc: Y.Doc): string {
     const json = TiptapTransformer.fromYdoc(doc, "content") as JSONContent;
-    return generateText(json, editorExtensions, { blockSeparator: "\n\n" }).slice(0, MAX_CHARS);
+    return generateText(json, agentEditorExtensions, { blockSeparator: "\n\n" }).slice(0, MAX_CHARS);
 }
 
 export const hashContent = (text: string) => createHash("sha256").update(text).digest("hex");
