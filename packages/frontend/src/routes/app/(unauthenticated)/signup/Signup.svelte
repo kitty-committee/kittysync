@@ -36,7 +36,7 @@
         <p class="subtitle">Please enter your details below to sign-up</p>
 
         <p class="link-text">
-            Did you mean to login instead? Click <a href={resolve("/app/login")}>here!</a>
+            Did you mean to login instead? Click <a href={resolve("/app/(unauthenticated)/login")}>here!</a>
         </p>
 
         <form
@@ -65,7 +65,7 @@
                 } else if (!response.ok) {
                     issues = await response.json();
                 } else {
-                    await goto(resolve("/app/login"));
+                    await goto(resolve("/app/(unauthenticated)/login"));
                 }
             }}>
             <div class="input-group">
@@ -94,7 +94,8 @@
             {/if}
 
             <div class="button-group">
-                <PrimaryButton type="button" onclick={() => goto(resolve("/app/login"))}>Cancel</PrimaryButton>
+                <PrimaryButton type="button" onclick={() => goto(resolve("/app/(unauthenticated)/login"))}
+                    >Cancel</PrimaryButton>
                 <PrimaryButton type="submit">Sign Up</PrimaryButton>
             </div>
         </form>
