@@ -1,13 +1,13 @@
 import { editorExtensions, pollBlockNode, pollNodeSchema, type AwarenessState } from "@kittysync/common";
-import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { generateText as generateTiptapText, type JSONContent } from "@tiptap/core";
+import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { TiptapTransformer } from "@hocuspocus/transformer";
 import { getDocuments } from "../documents/get.handler.ts";
-import { hashContent } from "../util.ts";
 import { configuration } from "../configuration.ts";
 import type { FastifyInstance } from "fastify";
 import { generateText, stepCountIs } from "ai";
 import { Job, Queue, Worker } from "bullmq";
+import { hashContent } from "../util.ts";
 import type { Redis } from "ioredis";
 import { sql } from "drizzle-orm";
 import * as z from "zod";

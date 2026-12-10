@@ -1,5 +1,5 @@
-import { pollOptionTable, pollTable, pollVoteTable } from "../db/schema.ts";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import { pollOptionTable, pollTable, pollVoteTable } from "../db/schema.ts";
 import { POLL_UPDATE_CHANNEL } from "./poll-updates.ts";
 import { getPolls } from "./get.handlers.ts";
 import { and, eq } from "drizzle-orm";

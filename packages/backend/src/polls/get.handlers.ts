@@ -1,5 +1,5 @@
-import { pollTable, pollOptionTable, pollVoteTable } from "../db/schema.ts";
 import { type FastifyInstance, type FastifyReply, type FastifyRequest } from "fastify";
+import { pollTable, pollOptionTable, pollVoteTable } from "../db/schema.ts";
 import { and, asc, count, eq, inArray } from "drizzle-orm";
 import { z } from "zod/v3";
 import "dotenv/config";

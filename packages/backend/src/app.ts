@@ -1,8 +1,4 @@
-import {
-    pollUpdateMessageSchema,
-    type UserDb,
-    type KittySyncFeatures,
-} from "@kittysync/common";
+import { pollUpdateMessageSchema, type UserDb, type KittySyncFeatures } from "@kittysync/common";
 import { createHocuspocus, register as registerHocus } from "./collaboration/collaboration.ts";
 import { type TokenProvider, JwtTokenProvider } from "./auth/session/session-tokens.ts";
 import { register as registerDocuments } from "./documents/documents.routes.ts";
