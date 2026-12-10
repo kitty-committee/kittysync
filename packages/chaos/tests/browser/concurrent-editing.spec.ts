@@ -29,7 +29,7 @@ async function openEditor(page: Page, documentId: string): Promise<void> {
     await page.goto(`/app/documents/${documentId}`);
     const editButton = page.getByTitle("Change Between Edit and View Mode");
     await expect(editButton).toBeEnabled();
-    await expect(page.locator("nav")).toContainText("Connected");
+    await expect(page.locator(".site-header")).toContainText("Connected");
     await editButton.click();
     await expect(page.locator(".view-element [contenteditable='true']")).toBeVisible();
 }
@@ -140,12 +140,12 @@ test("two browser clients converge through latency and offline edits", async ({ 
         await offlineServer.close({ code: 1000, reason: "simulated offline edit" });
         // Now go offline to prevent reconnection and trigger the offline event
         await firstContext.setOffline(true);
-        await expect(pages[0].locator("nav")).toContainText("Disconnected");
+        await expect(pages[0].locator(".site-header")).toContainText("Disconnected");
         await Promise.all([
             firstEditor.press("End").then(() => firstEditor.pressSequentially(" offline-only")),
             secondEditor.press("End").then(() => secondEditor.pressSequentially(" online-only")),
         ]);
-        await expect(pages[0].locator("nav")).toContainText("Disconnected");
+        await expect(pages[0].locator(".site-header")).toContainText("Disconnected");
         await firstContext.setOffline(false);
 
         await expect

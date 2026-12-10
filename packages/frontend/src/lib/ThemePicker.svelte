@@ -33,8 +33,7 @@
     class="theme-picker"
     role="group"
     aria-label="Choose a color theme"
-    style:--active-offset={`${activeIndex * 40}px`}
->
+    style:--active-offset={`${activeIndex * 40}px`}>
     <span class="theme-thumb" aria-hidden="true"></span>
     {#each themes as theme (theme.value)}
         <button
@@ -43,8 +42,7 @@
             aria-label={`Use ${theme.label} theme`}
             aria-pressed={currentTheme === theme.value}
             title={`${theme.label} theme`}
-            onclick={() => selectTheme(theme.value)}
-        >
+            onclick={() => selectTheme(theme.value)}>
             <span aria-hidden="true">{theme.emoji}</span>
         </button>
     {/each}
