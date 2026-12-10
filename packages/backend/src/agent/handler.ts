@@ -1,17 +1,21 @@
+import { editorExtensions, pollBlockNode, pollNodeSchema, type AwarenessState } from "@kittysync/common";
+import { generateText as generateTiptapText, type JSONContent } from "@tiptap/core";
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
+import { TiptapTransformer } from "@hocuspocus/transformer";
 import { getDocuments } from "../documents/get.handler.ts";
-import { type AwarenessState } from "@kittysync/common";
-import { extractText, hashContent } from "../util.ts";
 import { configuration } from "../configuration.ts";
 import type { FastifyInstance } from "fastify";
 import { generateText, stepCountIs } from "ai";
 import { Job, Queue, Worker } from "bullmq";
+import { hashContent } from "../util.ts";
 import type { Redis } from "ioredis";
 import { sql } from "drizzle-orm";
 import * as z from "zod";
 import * as Y from "yjs";
 
 const QUEUE_NAME = "ai";
+
+export const agentEditorExtensions = [...editorExtensions, pollNodeSchema, pollBlockNode];
 
 const LINKER_SYSTEM_PROMPT = `You are a workspace linker. You turn mentions of things that exist elsewhere in the
 workspace into links, so readers can jump straight to related documents.
@@ -246,4 +250,9 @@ function flatten(text: Y.XmlText) {
     }
 
     return { plain };
+}
+
+export function extractText(doc: Y.Doc): string {
+    const json = TiptapTransformer.fromYdoc(doc, "content") as JSONContent;
+    return generateTiptapText(json, agentEditorExtensions, { blockSeparator: "\n\n" });
 }

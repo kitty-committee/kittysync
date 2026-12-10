@@ -1,8 +1,10 @@
+import { pollUpdateMessageSchema, type UserDb, type KittySyncFeatures } from "@kittysync/common";
 import { createHocuspocus, register as registerHocus } from "./collaboration/collaboration.ts";
 import { type TokenProvider, JwtTokenProvider } from "./auth/session/session-tokens.ts";
 import { register as registerDocuments } from "./documents/documents.routes.ts";
-import type { KittySyncFeatures, UserDb } from "@kittysync/common";
+import { register as registerPolls } from "./polls/polls.routes.ts";
 import { register as registerAuth } from "./auth/auth.routes.ts";
+import { POLL_UPDATE_CHANNEL } from "./polls/poll-updates.ts";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { formatRoutes } from "./agent/format-routes.ts";
 import { drizzle } from "drizzle-orm/node-postgres";
@@ -55,6 +57,39 @@ export async function createApp() {
 
     app.decorate("tokenProvider", new JwtTokenProvider());
 
+    const pollUpdatesSubscriber = redis.duplicate();
+
+    pollUpdatesSubscriber.on("message", (channel, rawMessage) => {
+        if (channel !== POLL_UPDATE_CHANNEL) return;
+
+        let message: unknown;
+        try {
+            message = JSON.parse(rawMessage);
+        } catch (error) {
+            app.log.error({ err: error }, "Could not parse poll update message");
+            return;
+        }
+
+        const parsed = pollUpdateMessageSchema.safeParse(message);
+        if (!parsed.success) {
+            app.log.error({ issues: parsed.error.issues }, "Ignoring invalid poll update message");
+            return;
+        }
+
+        const document = hocuspocus.documents.get(parsed.data.documentId);
+
+        document?.broadcastStateless(
+            JSON.stringify({
+                type: parsed.data.type,
+                documentId: parsed.data.documentId,
+                pollId: parsed.data.pollId,
+                poll: parsed.data.poll,
+            }),
+        );
+    });
+
+    await pollUpdatesSubscriber.subscribe(POLL_UPDATE_CHANNEL);
+
     await app.register(fastifyCookie);
     await app.register(websocket);
     await app.register(chatRoutes);
@@ -75,6 +110,7 @@ export async function createApp() {
     // Register auth routes
     await app.register(registerAuth);
     await app.register(registerDocuments);
+    await app.register(registerPolls);
     await app.register(registerHocus);
 
     app.get(
@@ -91,6 +127,7 @@ export async function createApp() {
         hocuspocus.flushPendingStores();
         await redis.quit();
         await pool.end();
+        await pollUpdatesSubscriber.quit();
     });
 
     // return the app instance

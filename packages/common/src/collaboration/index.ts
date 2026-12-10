@@ -1,4 +1,5 @@
 export * from "./errors.ts";
+export * from "./poll-extensions.ts";
 
 import { userDbSchema } from "../validation.ts";
 import type { Extensions } from "@tiptap/core";

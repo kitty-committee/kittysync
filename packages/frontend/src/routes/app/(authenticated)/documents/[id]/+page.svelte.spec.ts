@@ -135,7 +135,8 @@ vi.mock("@hocuspocus/provider", () => ({
     },
 }));
 
-vi.mock("@tiptap/core", () => ({
+vi.mock("@tiptap/core", async (importOriginal) => ({
+    ...(await importOriginal<typeof import("@tiptap/core")>()),
     Editor: class {
         options: EditorHarness["options"];
         destroy = vi.fn();
