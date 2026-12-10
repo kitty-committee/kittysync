@@ -5,6 +5,7 @@ import { editorExtensions } from "@kittysync/common";
 import { configuration } from "../configuration.ts";
 import type { FastifyInstance } from "fastify";
 import { Job, Queue, Worker } from "bullmq";
+import type { Redis } from "ioredis";
 import { createHash } from "crypto";
 import * as Y from "yjs";
 
@@ -14,10 +15,14 @@ export class AgentHandler {
     public readonly model: ReturnType<ReturnType<typeof createOpenAICompatible>>;
     private worker: Worker;
     private queue: Queue;
+    private queueRedis: Redis;
+    private workerRedis: Redis;
 
     public constructor(private readonly app: FastifyInstance) {
-        this.queue = new Queue(QUEUE_NAME, { connection: this.app.redis.duplicate() });
-        this.worker = new Worker(QUEUE_NAME, this.process, { connection: this.app.redis.duplicate() });
+        this.queueRedis = this.app.redis.duplicate();
+        this.workerRedis = this.app.redis.duplicate();
+        this.queue = new Queue(QUEUE_NAME, { connection: this.queueRedis });
+        this.worker = new Worker(QUEUE_NAME, this.process, { connection: this.workerRedis });
 
         this.model = createOpenAICompatible({
             name: "llama-swap",
@@ -59,6 +64,8 @@ export class AgentHandler {
     public async close(): Promise<void> {
         await this.worker.close();
         await this.queue.close();
+        await this.workerRedis.quit();
+        await this.queueRedis.quit();
     }
 }
 
