@@ -1,10 +1,10 @@
 <script lang="ts">
     import { userCredentialsSchema } from "@kittysync/common";
-    import Card from "#lib/Card.svelte";
     import PrimaryButton from "#lib/PrimaryButton.svelte";
     import ZodIssues from "#lib/ZodIssues.svelte";
     import { resolve } from "$app/paths";
     import { enhance } from "$app/forms";
+    import Card from "#lib/Card.svelte";
     import { fetchApi } from "#lib";
 
     import { goto } from "$app/navigation";

@@ -1,16 +1,16 @@
 <script lang="ts">
-    import type { Snippet } from 'svelte';
-    import type { HTMLButtonAttributes } from 'svelte/elements';
+    import type { HTMLButtonAttributes } from "svelte/elements";
+    import type { Snippet } from "svelte";
 
     interface Props extends HTMLButtonAttributes {
-        type?: 'button' | 'submit';
+        type?: "button" | "submit";
         children?: Snippet;
     }
 
-    let { type = 'button', children, ...rest }: Props = $props();
+    let { type = "button", children, ...rest }: Props = $props();
 </script>
 
-<button type={type} class="primary-button" {...rest}>
+<button {type} class="primary-button" {...rest}>
     {@render children?.()}
 </button>
 
