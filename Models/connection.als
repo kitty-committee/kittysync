@@ -215,6 +215,9 @@ fact {
 }
 
 assert stringMessagesCauseDisconnect {
-  all c : Client, n : Node, m : Message | c in n.clients and m in StringMessage implies eventually (c not in n.clients)
+  always (
+    all c : Client, n : Node, m : Message |
+      (sendMessage[c, n, m] and m in StringMessage) implies eventually (c not in n.clients)
+  )
 }
 check stringMessagesCauseDisconnect

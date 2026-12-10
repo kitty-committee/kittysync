@@ -57,7 +57,7 @@ fact {
 
 // Assert that no two updates for the same document have the same version
 fact {
-    one u1 : Update, u2 : Update | u1.doc = u2.doc implies not eq[u1.ver, u2.ver]
+    all disj u1 : Update, u2 : Update | u1.doc = u2.doc implies not eq[u1.ver, u2.ver]
 }
 
 fact init {
