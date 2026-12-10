@@ -1,6 +1,7 @@
 import { createHocuspocus, register as registerHocus } from "./collaboration/collaboration.ts";
 import { type TokenProvider, JwtTokenProvider } from "./auth/session/session-tokens.ts";
 import { register as registerDocuments } from "./documents/documents.routes.ts";
+import type { KittySyncFeatures, UserDb } from "@kittysync/common";
 import { register as registerAuth } from "./auth/auth.routes.ts";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { formatRoutes } from "./agent/format-routes.ts";
@@ -9,7 +10,6 @@ import { chatRoutes } from "./agent/chat-routes.ts";
 import { configuration } from "./configuration.ts";
 import { AgentHandler } from "./agent/handler.ts";
 import { Hocuspocus } from "@hocuspocus/server";
-import type { UserDb } from "@kittysync/common";
 import staticFastify from "@fastify/static";
 import fastifyCookie from "@fastify/cookie";
 import websocket from "@fastify/websocket";
@@ -76,6 +76,14 @@ export async function createApp() {
     await app.register(registerAuth);
     await app.register(registerDocuments);
     await app.register(registerHocus);
+
+    app.get(
+        "/api/features",
+        () =>
+            ({
+                ai: configuration.ai !== null,
+            }) satisfies KittySyncFeatures,
+    );
 
     app.addHook("onClose", async () => {
         if (agents !== null) await agents.close();

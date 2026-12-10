@@ -14,6 +14,8 @@
     </div>
 </nav>
 
+<br />
+
 <Signup />
 
 <style>

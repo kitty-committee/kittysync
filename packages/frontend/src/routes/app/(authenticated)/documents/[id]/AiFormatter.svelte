@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { faWandSparkles, faRotateRight } from "@fortawesome/free-solid-svg-icons";
+    import { faWandMagicSparkles, faRotateRight } from "@fortawesome/free-solid-svg-icons";
     import { onDestroy } from "svelte";
     import Fa from "svelte-fa";
 
@@ -17,7 +17,9 @@
 
     let isFormatting = $state(false);
     let destroyed = $state(false);
-    onDestroy(() => { destroyed = true; });
+    onDestroy(() => {
+        destroyed = true;
+    });
 
     async function formatDocument() {
         if (isFormatting || disabled) return;
@@ -80,7 +82,7 @@
     {#if isFormatting}
         <Fa icon={faRotateRight} />
     {:else}
-        <Fa icon={faWandSparkles} />
+        <Fa icon={faWandMagicSparkles} />
     {/if}
 </button>
 

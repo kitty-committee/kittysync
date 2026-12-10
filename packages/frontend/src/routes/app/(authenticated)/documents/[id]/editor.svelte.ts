@@ -32,7 +32,6 @@ export class KittySyncEditor {
     public peers: EditorPeer[] = $state([]);
     public connected: boolean = $state(false);
     public loaded: boolean = $state(false);
-    public aiEnabled: boolean = $state(false);
     private _editor: Editor | null;
     public editable = $state(false);
     private readonly user: UserDb;
@@ -185,9 +184,7 @@ export class KittySyncEditor {
                 continue;
             }
 
-            this.aiEnabled = state.ai;
-
-            peers.push({ clientId, name: state.user.name });
+            if (!peers.some((p) => p.name == state.user.name)) peers.push({ clientId, name: state.user.name });
         }
 
         this.peers = peers;

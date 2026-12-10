@@ -1,12 +1,12 @@
 <script lang="ts">
-    import { awarenessStateSchema, GLOBAL_PRESENCE_DOCUMENT } from "@kittysync/common";
-    import { HocuspocusProvider } from "@hocuspocus/provider";
+    import { faFile } from "@fortawesome/free-solid-svg-icons";
+    import { getUserCount } from "../+layout.svelte";
     import { invalidate } from "$app/navigation";
-    import { onDestroy, onMount } from "svelte";
     import { resolve } from "$app/paths";
+    import Fa from "svelte-fa";
+
     let props = $props();
     let data = $derived(props.data);
-    let user = $derived(props.data.user);
     let error = $state<string | null>(null);
 
     /**
@@ -43,74 +43,57 @@
             error = "Error creating document" + String(err);
         }
     }
-
-    let userCount = $state(0);
-
-    onMount(() => {
-        const provider = new HocuspocusProvider({
-            url: "/api/collaboration",
-            name: GLOBAL_PRESENCE_DOCUMENT,
-
-            onAwarenessUpdate() {
-                userCount = provider.awareness === null ? -1 : provider.awareness.states.size;
-            },
-
-            onDisconnect() {
-                userCount = -1;
-            },
-        });
-
-        provider.on("open", () => {
-            const awareness = provider.awareness;
-            if (awareness != null) {
-                const localState = awareness.getLocalState();
-                if (localState != null && awarenessStateSchema.safeParse(localState).success) {
-                    awareness.setLocalState(localState);
-                }
-            }
-        });
-
-        provider.attach();
-        provider.setAwarenessField("user", user);
-
-        onDestroy(() => {
-            provider.destroy();
-        });
-    });
 </script>
 
 <nav>
     <div class="top-bar">
         <div class="vertical-flex" style="padding: 10px auto 10px auto;">
             <div class="horizontal-flex">
-                <h1>Available Documents</h1>
+                <h1>Documents</h1>
             </div>
             <div class="horizontal-flex link-bar">
                 <a href={resolve("/app")}>Home</a>
-                <p>Online users: {userCount === -1 ? "???" : userCount}</p>
+                <p>Online users: {getUserCount() === -1 ? "???" : getUserCount()}</p>
             </div>
         </div>
     </div>
 </nav>
-<div class="align-vertical-center-col">
-    <div class="form-div vertical-flex">
-        <form class="vertical-flex" method="POST" onsubmit={createDocument}>
-            <input type="text" name="title" placeholder="Document Title" required />
+
+<main class="main-content">
+    <div class="card">
+        <h2 class="card-title">Create New Document</h2>
+        <form class="create-form" method="POST" onsubmit={createDocument}>
+            <input type="text" name="title" placeholder="Enter document title..." required />
             <button class="button" type="submit">Create Document</button>
         </form>
-        <br />
-
-        {error}
-
-        <ul>
-            {#each data.summaries as summary (summary.id)}
-                <li>
-                    <a href={resolve(`/app/(authenticated)/documents/[id]`, { id: summary.id })}> {summary.title}</a>
-                </li>
-            {/each}
-        </ul>
+        {#if error}
+            <p class="error-message">{error}</p>
+        {/if}
     </div>
-</div>
+
+    <div class="card">
+        <h2 class="card-title">
+            Documents
+            {#if data.summaries.length > 0}
+                <span class="badge">{data.summaries.length}</span>
+            {/if}
+        </h2>
+        {#if data.summaries.length === 0}
+            <p class="empty-state">No documents yet. Create one above!</p>
+        {:else}
+            <ul class="document-list">
+                {#each data.summaries as summary (summary.id)}
+                    <li class="document-item">
+                        <a href={resolve(`/app/(authenticated)/documents/[id]`, { id: summary.id })}>
+                            <span class="document-icon"><Fa icon={faFile} /></span>
+                            <span class="document-title">{summary.title}</span>
+                        </a>
+                    </li>
+                {/each}
+            </ul>
+        {/if}
+    </div>
+</main>
 
 <style>
     .top-bar {
@@ -127,30 +110,131 @@
     .horizontal-flex {
         gap: 20px;
     }
-    .form-div {
-        padding: 30px 20px 20px 40px;
+
+    .main-content {
+        display: flex;
+        flex-direction: column;
+        gap: 24px;
+        max-width: 640px;
+        margin: 32px auto;
+        padding: 0 16px;
+        width: 100%;
+    }
+
+    .card {
         background-color: var(--base);
-        border-width: 1px;
-        border-style: solid;
-        border-color: var(--text);
-        width: 500px;
-        max-width: 100%;
-        box-sizing: border-box;
+        border: 1px solid var(--overlay0);
+        border-radius: 12px;
+        padding: 24px;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
     }
 
-    .button {
-        min-width: 35px;
-        min-height: 35px;
-        max-width: 130px;
-        max-height: 35px;
-        border: none;
-        font-size: 1em;
-        border-radius: 15px;
-        white-space: nowrap;
-        background-color: transparent;
+    .card-title {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin: 0 0 16px 0;
+        font-size: 1.25rem;
+        font-weight: 600;
+        color: var(--text);
     }
 
-    .button:hover {
+    .badge {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 24px;
+        height: 24px;
+        padding: 0 8px;
+        border-radius: 12px;
+        background-color: var(--blue);
+        color: var(--mantle);
+        font-size: 0.75rem;
+        font-weight: 700;
+    }
+
+    .create-form {
+        flex-wrap: wrap;
+        display: flex;
+        gap: 10px;
+    }
+
+    .create-form input[type="text"] {
+        flex: 1;
+        padding: 10px 14px;
+        border: 1px solid var(--overlay0);
+        border-radius: 8px;
         background-color: var(--surface0);
+        color: var(--text);
+        font-size: 0.9rem;
+        outline: none;
+        transition: border-color 0.2s ease;
+    }
+
+    .create-form input[type="text"]:focus {
+        border-color: var(--blue);
+    }
+
+    .create-form .button {
+        padding: 10px 20px;
+        border: none;
+        border-radius: 8px;
+        background-color: var(--blue);
+        color: var(--mantle);
+        font-weight: 600;
+        cursor: pointer;
+        transition: opacity 0.2s ease;
+        white-space: nowrap;
+    }
+
+    .create-form .button:hover {
+        opacity: 0.85;
+    }
+
+    .error-message {
+        margin: 12px 0 0 0;
+        color: var(--red);
+        font-size: 0.875rem;
+    }
+
+    .empty-state {
+        color: var(--subtext0);
+        text-align: center;
+        padding: 20px 0;
+        font-size: 0.9rem;
+    }
+
+    .document-list {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+    }
+
+    .document-item a {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 12px 14px;
+        border-radius: 8px;
+        text-decoration: none;
+        color: var(--text);
+        transition: background-color 0.15s ease;
+    }
+
+    .document-item a:hover {
+        background-color: var(--overlay0);
+    }
+
+    .document-icon {
+        font-size: 1.2rem;
+        flex-shrink: 0;
+    }
+
+    .document-title {
+        font-size: 0.95rem;
+        word-break: break-word;
     }
 </style>

@@ -10,14 +10,14 @@
         faEye,
         faPen,
         faMessage,
+        faArrowLeft,
     } from "@fortawesome/free-solid-svg-icons";
-    import { faFileLines } from "@fortawesome/free-regular-svg-icons";
     import { KittySyncEditor } from "./editor.svelte.js";
+    import { getNavbarHeight, getFeatures } from "#lib";
     import AiFormatter from "./AiFormatter.svelte";
     import { slide } from "svelte/transition";
     import ChatBox from "./ChatBox.svelte";
     import { goto } from "$app/navigation";
-    import { getNavbarHeight } from "#lib";
     import { resolve } from "$app/paths";
     import Fa from "svelte-fa";
 
@@ -43,7 +43,7 @@
                 aria-label="Return to Documents"
                 onclick={() => {
                     goto(resolve("/app/(authenticated)/documents"));
-                }}><Fa class="fa-2x" icon={faFileLines} /></button>
+                }}><Fa class="fa-2x" icon={faArrowLeft} /></button>
             <h1>{data.document.title}</h1>
         </div>
         <!-- connection status box -->
@@ -56,8 +56,6 @@
                 {/if}
             </div>
             <div>
-                <span class="connected-users"
-                    >{editor.peers.length} connected user{editor.peers.length === 1 ? "" : "s"}</span>
                 <ul class="connected-users">
                     <div class="vertical-flex">
                         {#each editor.peers as user (user.clientId)}
@@ -180,7 +178,7 @@
                     editor.editor.chain().focus().toggleHeading({ level: 5 }).run();
                 }}
                 disabled={!editor.ready}><Fa icon={faHeading} />5</button>
-            {#if editor.aiEnabled}
+            {#if getFeatures().ai}
                 <AiFormatter
                     documentId={data.document.id}
                     getMarkdown={() => editor.editor.getMarkdown()}
@@ -188,7 +186,7 @@
                     disabled={!editor.ready || !editor.editable} />
             {/if}
         {/if}
-        {#if editor.aiEnabled}
+        {#if getFeatures().ai}
             <button
                 class="editor-button"
                 title="Toggle Agent Chat"
@@ -223,7 +221,7 @@
         </div>
     </div>
     <div style="flex-grow: 1;"></div>
-    {#if editor.aiEnabled}
+    {#if getFeatures().ai}
         {#key data.document.id}
             <ChatBox
                 bind:visible={chatVisible}

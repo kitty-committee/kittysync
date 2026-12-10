@@ -16,7 +16,6 @@ export const awarenessEditorStateSchema = z.object({
 export const awarenessStateSchema = z.object({
     cursor: z.any().optional(), // handled by tiptap
     user: userDbSchema,
-    ai: z.boolean().optional().default(false),
 });
 
 export const editorExtensions: Extensions = [StarterKit.configure({ undoRedo: false }), Markdown];

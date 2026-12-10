@@ -1,5 +1,7 @@
 <script lang="ts">
     import { userCredentialsSchema } from "@kittysync/common";
+    import Card from "#lib/Card.svelte";
+    import PrimaryButton from "#lib/PrimaryButton.svelte";
     import ZodIssues from "#lib/ZodIssues.svelte";
     import { match, resolve } from "$app/paths";
     import { enhance } from "$app/forms";
@@ -10,100 +12,136 @@
 
     let issues: zod.z.core.$ZodIssue[] = $state([]);
 
-    let error = $state();
+    let error = $state<string | null>(null);
 </script>
 
-<div class="align-vertical-center-col">
-    <form
-        method="POST"
-        use:enhance={async ({ formData, cancel }) => {
-            cancel();
-            error = [];
-            issues = [];
-            const safeParse = userCredentialsSchema.safeParse(Object.fromEntries(formData.entries()));
+<svelte:head>
+    <title>Login - KittySync</title>
+</svelte:head>
 
-            if (!safeParse.success) {
-                issues = safeParse.error.issues;
-                return;
-            }
+<main class="main-content">
+    <Card title="Login">
+        <p class="subtitle">Please enter your details below to login</p>
 
-            const response = await fetchApi("auth/session", {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                },
-                body: JSON.stringify(safeParse.data),
-            });
+        <p class="link-text">
+            Did you mean to sign-up instead? Click <a href={resolve("/app/signup")}>here!</a>
+        </p>
 
-            if (response.status == 401) {
-                error = "Invalid password, please try again.";
-            } else if (!response.ok) {
-                issues = await response.json();
-            } else {
-                const returnPage = sessionStorage.getItem("return-page");
-                if (returnPage === null) await goto(resolve("/app/(authenticated)/documents"));
-                else {
-                    const matched = await match(returnPage);
-                    sessionStorage.removeItem("return-page");
-                    // @ts-expect-error - resolve does't realise that id and params are related https://github.com/sveltejs/kit/issues/17552
-                    if (matched) goto(resolve(matched.id, matched.params));
-                    else goto(resolve("/app/(authenticated)/documents"));
+        <form
+            method="POST"
+            use:enhance={async ({ formData, cancel }) => {
+                cancel();
+                error = null;
+                issues = [];
+                const safeParse = userCredentialsSchema.safeParse(Object.fromEntries(formData.entries()));
+
+                if (!safeParse.success) {
+                    issues = safeParse.error.issues;
+                    return;
                 }
-            }
-        }}>
-        <div class="form-div vertical-flex">
-            <h1>Login</h1>
-            <br />
-            <p>Please enter your details below to login</p>
-            <br />
 
-            <p>Did you mean to sign-up instead? Click <a href={resolve("/app/signup")}>here!</a></p>
-            <br />
+                const response = await fetchApi("auth/session", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                    },
+                    body: JSON.stringify(safeParse.data),
+                });
 
-            <div class="input-container vertical-flex">
+                if (response.status == 401) {
+                    error = "Invalid password, please try again.";
+                } else if (!response.ok) {
+                    issues = await response.json();
+                } else {
+                    const returnPage = sessionStorage.getItem("return-page");
+                    if (returnPage === null) await goto(resolve("/app/(authenticated)/documents"));
+                    else {
+                        const matched = await match(returnPage);
+                        sessionStorage.removeItem("return-page");
+                        // @ts-expect-error - resolve does't realise that id and params are related https://github.com/sveltejs/kit/issues/17552
+                        if (matched) goto(resolve(matched.id, matched.params));
+                        else goto(resolve("/app/(authenticated)/documents"));
+                    }
+                }
+            }}>
+            <div class="input-group">
                 <label for="name">Username</label>
                 <input type="text" placeholder="Enter Username" name="name" id="name" required />
             </div>
-            <br />
-            <div class="input-container vertical-flex">
+
+            <div class="input-group">
                 <label for="password">Password</label>
                 <input type="password" placeholder="Enter Password" name="password" id="password" required />
             </div>
-            <br />
 
             <ZodIssues {issues} />
-            {error}
-            <button class="button" type="submit">Login</button>
-        </div>
-    </form>
-</div>
+            {#if error}
+                <p class="error-message">{error}</p>
+            {/if}
+
+            <PrimaryButton type="submit">Login</PrimaryButton>
+        </form>
+    </Card>
+</main>
 
 <style>
-    .form-div {
-        padding: 30px 20px 20px 40px;
-        background-color: var(--base);
-        border-width: 1px;
-        border-style: solid;
-        border-color: var(--text);
+    .main-content {
+        display: flex;
+        flex-direction: column;
+        gap: 24px;
+        max-width: 440px;
+        margin: 48px auto;
+        padding: 0 16px;
+        width: 100%;
     }
 
-    .input-container {
-        width: 200px;
+    .subtitle {
+        color: var(--subtext0);
+        margin: 0 0 12px 0;
+        font-size: 0.9rem;
     }
 
-    .button {
-        min-width: 35px;
-        min-height: 35px;
-        max-width: 50px;
-        max-height: 35px;
-        border: none;
-        font-size: 1em;
-        border-radius: 100%;
-        white-space: nowrap;
-        background-color: transparent;
+    .link-text {
+        margin: 0 0 20px 0;
+        font-size: 0.875rem;
     }
 
-    .button:hover {
+    .link-text a {
+        font-weight: 500;
+    }
+
+    .input-group {
+        margin-bottom: 16px;
+    }
+
+    .input-group label {
+        display: block;
+        margin-bottom: 6px;
+        font-size: 0.875rem;
+        font-weight: 500;
+        color: var(--text);
+    }
+
+    .input-group input {
+        width: 100%;
+        padding: 10px 14px;
+        border: 1px solid var(--overlay0);
+        border-radius: 8px;
         background-color: var(--surface0);
+        color: var(--text);
+        font-size: 0.9rem;
+        outline: none;
+        transition: border-color 0.2s ease;
+        box-sizing: border-box;
+    }
+
+    .input-group input:focus {
+        border-color: var(--blue);
+    }
+
+    .error-message {
+        margin: 12px 0 0 0;
+        color: var(--red);
+        font-size: 0.875rem;
     }
 </style>
