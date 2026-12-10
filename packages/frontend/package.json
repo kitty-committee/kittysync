@@ -19,12 +19,10 @@
         "@sveltejs/adapter-static": "^4.0.0",
         "@sveltejs/kit": "^3.0.0",
         "@sveltejs/vite-plugin-svelte": "^7.2.0",
-        "@tiptap/core": "^3.32.2",
-        "@tiptap/extension-collaboration": "^3.32.2",
-        "@tiptap/extension-collaboration-caret": "^3.33.0",
-        "@tiptap/markdown": "^3.32.2",
-        "@tiptap/pm": "^3.32.2",
-        "@tiptap/starter-kit": "^3.32.2",
+        "@tiptap/core": "^3.35.1",
+        "@tiptap/extension-collaboration": "^3.35.1",
+        "@tiptap/extension-collaboration-caret": "^3.35.1",
+        "@tiptap/pm": "^3.35.1",
         "@vitest/browser-playwright": "^4.1.8",
         "greset": "^2.0.0",
         "jsdom": "31.0.0",
@@ -42,5 +40,12 @@
     "imports": {
         "#lib": "./src/lib/index.js",
         "#lib/*": "./src/lib/*"
+    },
+    "dependencies": {
+        "@ai-sdk/svelte": "^5.0.187",
+        "@catppuccin/palette": "^1.8.0",
+        "@humanspeak/svelte-markdown": "^2.3.0",
+        "ai": "^7.0.187",
+        "sass": "^1.108.2"
     }
 }

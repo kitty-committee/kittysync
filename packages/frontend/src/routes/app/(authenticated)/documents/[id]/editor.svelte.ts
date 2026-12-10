@@ -6,10 +6,12 @@ import {
     awarenessStateSchema,
     pollResultSchema,
     pollUpdateMessageSchema,
+    editorExtensions,
     type AwarenessState,
     type PollResult,
     type UserDb,
 } from "@kittysync/common";
+import { pollNode, pollBlockNode, pollInputDetector } from "../../../../../lib/tiptap-extensions/poll-extension";
 import {
     HocuspocusProvider,
     WebSocketStatus,
@@ -17,13 +19,10 @@ import {
     type onAuthenticationFailedParameters,
     type onDisconnectParameters,
 } from "@hocuspocus/provider";
-import { pollNode, pollBlockNode, pollInputDetector } from "../../../../../lib/tiptap-extensions/poll-extension";
 import { CollaborationCaret } from "@tiptap/extension-collaboration-caret";
 import { Collaboration } from "@tiptap/extension-collaboration";
 import { SvelteMap, SvelteSet } from "svelte/reactivity";
 import type { Attachment } from "svelte/attachments";
-import StarterKit from "@tiptap/starter-kit";
-import { Markdown } from "@tiptap/markdown";
 import { Editor } from "@tiptap/core";
 import { untrack } from "svelte";
 import { fetchApi } from "#lib";
@@ -255,7 +254,7 @@ export class KittySyncEditor {
             editable: this.editable,
             element: element,
             extensions: [
-                StarterKit.configure({ undoRedo: false }),
+                ...editorExtensions,
                 Collaboration.configure({ document: ydoc, field: "content" }),
                 Markdown,
                 pollNode.configure({
@@ -366,6 +365,17 @@ export class KittySyncEditor {
         }
     };
 
+    public triggerReconnect = () => {
+        if (this._provider === null) return;
+        const socket = this.provider.configuration.websocketProvider;
+        if (socket.status === WebSocketStatus.Connected) {
+            this.connected = true;
+            this.error = null;
+            return;
+        }
+        void socket.connect();
+    };
+
     private updatePeers = () => {
         if (this.provider.awareness == null) {
             console.error("Provider awareness is not available.");
@@ -387,7 +397,7 @@ export class KittySyncEditor {
                 continue;
             }
 
-            peers.push({ clientId, name: state.user.name });
+            if (!peers.some((p) => p.name == state.user.name)) peers.push({ clientId, name: state.user.name });
         }
 
         this.peers = peers;

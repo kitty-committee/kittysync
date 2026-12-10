@@ -180,8 +180,18 @@ vi.mock("$app/paths", () => ({
     resolve: mocks.resolve,
 }));
 
+vi.mock("$app/forms", () => ({
+    enhance: vi.fn(),
+}));
+
 const documentData = {
     documentId: "notes.md",
+    document: {
+        id: "notes.md",
+        title: "notes.md",
+        content: "",
+        authorId: "00000000-0000-4000-8000-000000000001",
+    },
     user: {
         id: "00000000-0000-4000-8000-000000000001",
         name: "test-user",
@@ -228,7 +238,7 @@ describe("document page", () => {
         expect(provider.options.url).toBe("/api/collaboration");
         expect(provider.options.name).toBe("notes.md");
         await expect.element(screen.getByText("Status: Disconnected", { exact: true })).toBeInTheDocument();
-        await expect.element(screen.getByText("0 connected users")).toBeInTheDocument();
+        await expect.element(screen.getByText("No users connected")).toBeInTheDocument();
         await expect.element(changeViewButton).toBeDisabled();
 
         provider.options.onStatus({ status: "connected" });
@@ -289,7 +299,6 @@ describe("document page", () => {
         });
         provider.emit("awarenessChange");
 
-        await expect.element(screen.getByText("2 connected users")).toBeInTheDocument();
         await expect.element(screen.getByRole("listitem").nth(0)).toHaveTextContent("alice");
         await expect.element(screen.getByRole("listitem").nth(1)).toHaveTextContent("bobby");
     });
@@ -300,7 +309,7 @@ describe("document page", () => {
 
         provider.emit("awarenessChange");
 
-        await expect.element(screen.getByText("0 connected users")).toBeInTheDocument();
+        await expect.element(screen.getByText("No users connected")).toBeInTheDocument();
         expect(consoleError).not.toHaveBeenCalledWith("Failed to parse awareness state:", expect.anything());
         consoleError.mockRestore();
 
@@ -309,7 +318,6 @@ describe("document page", () => {
         });
         provider.emit("awarenessChange");
 
-        await expect.element(screen.getByText("1 connected user")).toBeInTheDocument();
         await expect.element(screen.getByRole("listitem")).toHaveTextContent("alice");
     });
 
@@ -343,7 +351,6 @@ describe("document page", () => {
         await expect.element(changeViewButton).toBeEnabled();
 
         provider.emit("awarenessChange");
-        await expect.element(screen.getByText("1 connected user")).toBeInTheDocument();
         await expect.element(screen.getByRole("listitem")).toHaveTextContent("test-user");
     });
 

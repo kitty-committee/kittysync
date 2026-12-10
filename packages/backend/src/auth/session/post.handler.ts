@@ -1,9 +1,7 @@
 import { userCredentialsSchema, userDbSchema, type UserCredentials } from "@kittysync/common";
 import { type FastifyReply, type FastifyRequest } from "fastify";
 import { configuration } from "../../configuration.ts";
-import { TOKEN_PROVIDER } from "./session-tokens.ts";
 import { usersTable } from "../../db/schema.ts";
-import { db } from "../../app.ts";
 import { eq } from "drizzle-orm";
 import { ZodError } from "zod";
 import bcrypt from "bcrypt";
@@ -22,7 +20,7 @@ export async function postSessionHandler(request: FastifyRequest, reply: Fastify
         throw error;
     }
 
-    const result = await db.select().from(usersTable).where(eq(usersTable.name, body.name));
+    const result = await request.server.db.select().from(usersTable).where(eq(usersTable.name, body.name));
 
     if (result.length != 1) {
         reply.code(401).send();
@@ -35,7 +33,7 @@ export async function postSessionHandler(request: FastifyRequest, reply: Fastify
     } else {
         try {
             const userDb = userDbSchema.parse(targetUser);
-            const sessionToken = await TOKEN_PROVIDER.new(userDb);
+            const sessionToken = await request.server.tokenProvider.new(userDb);
 
             reply.setCookie("session", sessionToken, {
                 maxAge: configuration.tokenLifetime,

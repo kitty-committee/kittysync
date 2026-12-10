@@ -1,7 +1,7 @@
 import { type FastifyReply, type FastifyRequest } from "fastify";
 import { documentsTable } from "../db/schema.ts";
+import type { DatabaseClient } from "../app.ts";
 import { eq } from "drizzle-orm";
-import { db } from "../app.ts";
 import * as z from "zod/v3";
 import "dotenv/config";
 /** 
@@ -9,13 +9,20 @@ import "dotenv/config";
     @param {string | undefined} id - The ID of the document to fetch.
     @returns {Promise<any[]>} A list of documents or a single document if an ID is provided.
 */
-export async function getDocuments(): Promise<Pick<typeof documentsTable.$inferSelect, "id" | "title">[]>;
 export async function getDocuments(
+    db: DatabaseClient,
+): Promise<Pick<typeof documentsTable.$inferSelect, "id" | "title">[]>;
+export async function getDocuments(
+    db: DatabaseClient,
     id: string,
     binary?: false,
 ): Promise<Pick<typeof documentsTable.$inferSelect, "id" | "title" | "authorId">[]>;
-export async function getDocuments(id: string, binary: true): Promise<(typeof documentsTable.$inferSelect)[]>;
-export async function getDocuments(id?: string, binary?: boolean) {
+export async function getDocuments(
+    db: DatabaseClient,
+    id: string,
+    binary: true,
+): Promise<(typeof documentsTable.$inferSelect)[]>;
+export async function getDocuments(db: DatabaseClient, id?: string, binary?: boolean) {
     if (id !== undefined) {
         try {
             let columns;
@@ -69,7 +76,8 @@ export async function getDocumentHandler(request: FastifyRequest<{ Params: { id?
     }
 
     try {
-        const documents = id !== undefined ? await getDocuments(id) : await getDocuments();
+        const documents =
+            id !== undefined ? await getDocuments(request.server.db, id) : await getDocuments(request.server.db);
 
         if (id !== undefined && documents.length == 0) {
             reply.code(404).send();

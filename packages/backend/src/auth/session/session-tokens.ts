@@ -1,7 +1,7 @@
 import { userDbSchema, type UserDb } from "@kittysync/common";
 import { createSigner, createVerifier } from "fast-jwt";
 import { configuration } from "../../configuration.ts";
-import { redis } from "../../app.ts";
+import type { Redis } from "ioredis";
 
 /// Forces the type of T to be exactly B, no more and no less.
 type Exact<A, B> = A extends B ? (B extends A ? A : never) : never;
@@ -31,11 +31,12 @@ export interface TokenProvider {
      */
     decode(token: string): Promise<UserDb | null>;
 }
-
 /**
  * Represents a UUID session token provider
  */
 export class UuidTokenProvider implements TokenProvider {
+    constructor(private readonly redis: Redis) {}
+
     /**
      * Create a new session token, pushing to redis.
      * @param {UserDb} user - The user to create a new token for
@@ -45,7 +46,7 @@ export class UuidTokenProvider implements TokenProvider {
     async new(user: UserDb): Promise<string> {
         const fields = Object.entries(user).flatMap(([k, v]) => [k, String(v)]);
         const token = crypto.randomUUID();
-        await redis.hsetex(
+        await this.redis.hsetex(
             `user_${token}`,
             "FNX",
             "EX",
@@ -64,7 +65,7 @@ export class UuidTokenProvider implements TokenProvider {
      * @throws Redis exception on failing to pull
      */
     async verify(token: string): Promise<boolean> {
-        return (await redis.exists(`user_${token}`)) == 1;
+        return (await this.redis.exists(`user_${token}`)) == 1;
     }
 
     /**
@@ -76,7 +77,7 @@ export class UuidTokenProvider implements TokenProvider {
     async decode(token: string): Promise<UserDb | null> {
         if (!(await this.verify(token))) return null;
         else {
-            const r = await redis.hgetall(`user_${token}`);
+            const r = await this.redis.hgetall(`user_${token}`);
             const parse = userDbSchema.safeParse(r);
             return parse.success ? parse.data : null;
         }
@@ -117,5 +118,3 @@ export class JwtTokenProvider implements TokenProvider {
         }
     }
 }
-
-export const TOKEN_PROVIDER: TokenProvider = new JwtTokenProvider(); // new UuidTokenProvider();
