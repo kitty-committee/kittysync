@@ -21,7 +21,7 @@ export async function getUserHandler(request: FastifyRequest, reply: FastifyRepl
     }
 
     const result = await request.server.db
-        .select({ id: usersTable.id, name: usersTable.name, color: usersTable.color })
+        .select({ id: usersTable.id, name: usersTable.name })
         .from(usersTable)
         .where(like(usersTable.name, query.username));
 

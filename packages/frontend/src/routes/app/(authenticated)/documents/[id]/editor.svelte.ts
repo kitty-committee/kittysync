@@ -6,10 +6,10 @@ import {
     awarenessStateSchema,
     pollResultSchema,
     pollUpdateMessageSchema,
+    getCatppuccinColor,
     editorExtensions,
     type AwarenessState,
     type PollResult,
-    type UserDb,
 } from "@kittysync/common";
 import {
     HocuspocusProvider,
@@ -33,6 +33,20 @@ export type { PollResult };
 export type EditorPeer = {
     clientId: number;
     name: string;
+};
+
+const getContrastingTextColor = (colorName: string): string => {
+    const color = getComputedStyle(document.documentElement).getPropertyValue(`--${colorName}`).trim();
+    const hex = color.match(/^#([\da-f]{6})$/i)?.[1];
+    if (!hex) return "var(--mantle)";
+
+    const channels = [0, 2, 4].map((index) => Number.parseInt(hex.slice(index, index + 2), 16) / 255);
+    const linear = channels.map((channel) =>
+        channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4,
+    );
+    const luminance = 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
+
+    return luminance > 0.179 ? "#000" : "#fff";
 };
 
 const voteResponseSchema = z.object({
@@ -64,11 +78,11 @@ export class KittySyncEditor {
     private pollSubscribers = new SvelteMap<string, Set<(poll: PollResult) => void>>();
     private _editor: Editor | null;
     public editable = $state(false);
-    private readonly user: UserDb;
+    private readonly user: AwarenessState["user"];
     public ready = $derived(this.connected && this.loaded);
     public pollConversionError: string | null = $state(null);
 
-    public constructor(options: { user: UserDb; editing: boolean }) {
+    public constructor(options: { user: AwarenessState["user"]; editing: boolean }) {
         this.editable = options.editing;
         this.user = options.user;
         this._provider = null;
@@ -273,8 +287,29 @@ export class KittySyncEditor {
                 }),
                 CollaborationCaret.configure({
                     provider: this.provider,
-                    // collaboration caret requires the name and color of the user to display the caret correctly
-                    user: this.user satisfies UserDb & { name: string; color: string },
+                    user: this.user,
+                    render: (user) => {
+                        const colorName = getCatppuccinColor(user["id"]);
+                        const color = `var(--${colorName})`;
+                        const caret = document.createElement("span");
+                        caret.classList.add("collaboration-carets__caret");
+                        caret.style.borderColor = color;
+                        caret.style.filter = `drop-shadow(0 0 1px ${getContrastingTextColor("mantle")})`;
+
+                        const label = document.createElement("div");
+                        label.classList.add("collaboration-carets__label");
+                        label.style.backgroundColor = color;
+                        label.style.color = getContrastingTextColor(colorName);
+                        label.textContent = user["name"];
+                        caret.append(label);
+                        return caret;
+                    },
+                    selectionRender: (user) => ({
+                        nodeName: "span",
+                        class: "collaboration-carets__selection",
+                        "data-user": user["name"],
+                        style: `background-color: color-mix(in srgb, var(--${getCatppuccinColor(user["id"])}) 35%, transparent)`,
+                    }),
                 }),
             ],
         });

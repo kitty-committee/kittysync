@@ -55,7 +55,6 @@ export const AGENT_AUDIT_DELAY = 60_000; // 1 minute
 export const AGENT_CONTEXT = {
     user: {
         id: "cd11e2b0-7367-4694-97ea-e5f2ba77cdc3",
-        color: "#FF5733",
         name: "AI Linker",
     },
 } satisfies AwarenessState;
