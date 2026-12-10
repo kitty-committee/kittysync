@@ -200,8 +200,10 @@ assert invalidTokensAreEventuallyRefused {
 check invalidTokensAreEventuallyRefused
 
 assert connectionsAreReattempted {
-    all c : Client | c.connectionAttempts = 1 implies
-      eventually c.connectionAttempts > 1
+    always (
+      all c : Client | c.connectionAttempts = 1 implies
+        eventually c.connectionAttempts > 1
+    )
 }
 check connectionsAreReattempted
 
