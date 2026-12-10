@@ -3,6 +3,7 @@ import type { storePayload } from "@hocuspocus/server";
 import { documentsTable } from "../../db/schema.ts";
 import type { DatabaseClient } from "../../app.ts";
 import { DocumentIdConflict } from "../errors.ts";
+import { extractText } from "../../util.ts";
 import { eq } from "drizzle-orm";
 import * as Y from "yjs";
 
@@ -21,10 +22,13 @@ export async function store(db: DatabaseClient, { documentName, state }: storePa
         const yDoc = new Y.Doc();
         Y.applyUpdate(yDoc, newState);
 
+        const body = extractText(yDoc);
+
         await tx
             .update(documentsTable)
             .set({
                 yDocState: Buffer.from(Y.encodeStateAsUpdate(yDoc)),
+                body,
             })
             .where(eq(documentsTable.id, documentName));
     });

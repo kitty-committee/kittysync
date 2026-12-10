@@ -11,18 +11,15 @@ import type { fetchPayload, storePayload } from "@hocuspocus/server";
 import { Redis as HocusRedis } from "@hocuspocus/extension-redis";
 import { getDocuments } from "../documents/get.handler.ts";
 import { Database } from "@hocuspocus/extension-database";
+import { AGENT_AUDIT_DELAY } from "../agent/handler.ts";
 import Fastify, { type FastifyInstance } from "fastify";
 import { store as dbStore } from "./database/store.ts";
 import { fetch as dbFetch } from "./database/fetch.ts";
 import { Logger } from "@hocuspocus/extension-logger";
-import { configuration } from "../configuration.ts";
 import { type WebSocket } from "@fastify/websocket";
 import { Hocuspocus } from "@hocuspocus/server";
 import { authenticationHook } from "../util.ts";
 import * as z from "zod";
-
-/** The amount of time of inactivity for AI jobs to be scheduled */
-const IDLE_MS = 10_000;
 
 // Grrrrrrr
 // Had to do this to get around some annoying type problems in @hocuspocus/server
@@ -41,7 +38,7 @@ export function createHocuspocus(app: FastifyInstance): Hocuspocus<{ user: UserD
     return new Hocuspocus<{ user: UserDb }>({
         extensions: [
             new Logger(),
-            new HocusRedis({ host: configuration.redisHost }),
+            new HocusRedis(app.redis.duplicate()),
             new Database({
                 fetch: (payload: fetchPayload<{ user: UserDb }>) => dbFetch(app.db, payload),
                 store: (payload: storePayload<{ user: UserDb }>) => dbStore(app.db, payload),
@@ -120,8 +117,8 @@ export function createHocuspocus(app: FastifyInstance): Hocuspocus<{ user: UserD
         },
 
         // eslint-disable-next-line @typescript-eslint/require-await
-        async onChange({ documentName, document }) {
-            // todo: don't schedule agent jobs if the change was made by an agent
+        async onChange({ documentName, document, context }) {
+            if (!context?.user) return;
 
             clearTimeout(idleTimers.get(documentName));
             idleTimers.set(
@@ -129,7 +126,7 @@ export function createHocuspocus(app: FastifyInstance): Hocuspocus<{ user: UserD
                 setTimeout(() => {
                     if (app.agents) void app.agents.addJob(documentName, document);
                     idleTimers.delete(documentName);
-                }, IDLE_MS),
+                }, AGENT_AUDIT_DELAY),
             );
         },
 
