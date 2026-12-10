@@ -7,11 +7,11 @@ import {
     SOCKET_ERROR_UNSUPPORTED_MESSAGE,
 } from "@kittysync/common";
 import { NotAuthenticated, DocumentNotFound, UpdateForbidden } from "./errors.ts";
-import { AGENT_AUDIT_DELAY, AGENT_CONTEXT } from "../agent/handler.ts";
 import type { fetchPayload, storePayload } from "@hocuspocus/server";
 import { Redis as HocusRedis } from "@hocuspocus/extension-redis";
 import { getDocuments } from "../documents/get.handler.ts";
 import { Database } from "@hocuspocus/extension-database";
+import { AGENT_AUDIT_DELAY } from "../agent/handler.ts";
 import Fastify, { type FastifyInstance } from "fastify";
 import { store as dbStore } from "./database/store.ts";
 import { fetch as dbFetch } from "./database/fetch.ts";
