@@ -1,0 +1,77 @@
+@use "@catppuccin/palette/scss/catppuccin";
+@use "sass:map";
+
+@each $flavor, $color in catppuccin.$palette {
+    :root[data-theme="#{$flavor}"] {
+        @each $shade, $value in $color {
+            --#{$shade}: #{$value};
+        }
+    }
+}
+
+body {
+    min-height: 100vh;
+    color: var(--text);
+    background-color: var(--mantle);
+}
+
+button {
+    color: inherit;
+    padding: 0;
+}
+
+a {
+    color: var(--blue);
+}
+
+.vertical-flex {
+    display: flex;
+    flex-direction: column;
+}
+
+.horizontal-flex {
+    display: flex;
+    flex-direction: row;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.align-vertical-center-col {
+    display: flex;
+    align-items: center;
+    flex-direction: column;
+}
+
+.align-vertical-center-row {
+    display: flex;
+    justify-content: center;
+    flex-direction: row;
+}
+
+.align-vertical-right-col {
+    display: flex;
+    align-items: start;
+    flex-direction: column;
+}
+
+.align-vertical-right-row {
+    display: flex;
+    justify-content: right;
+    flex-direction: row;
+}
+
+.vertical-scrolling {
+    overflow-y: auto;
+}
+
+.wrap {
+    flex-wrap: wrap;
+}
+
+nav {
+    border-bottom: 1px solid var(--text);
+    background-color: var(--base);
+    position: sticky;
+    z-index: 100;
+    top: 0px;
+}
