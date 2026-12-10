@@ -32,6 +32,7 @@ export class KittySyncEditor {
     public peers: EditorPeer[] = $state([]);
     public connected: boolean = $state(false);
     public loaded: boolean = $state(false);
+    public aiEnabled: boolean = $state(false);
     private _editor: Editor | null;
     public editable = $state(false);
     private readonly user: UserDb;
@@ -183,6 +184,8 @@ export class KittySyncEditor {
                 console.error("Failed to parse awareness state:", error);
                 continue;
             }
+
+            this.aiEnabled = state.ai;
 
             peers.push({ clientId, name: state.user.name });
         }

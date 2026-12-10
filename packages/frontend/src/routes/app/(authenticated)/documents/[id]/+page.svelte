@@ -180,22 +180,26 @@
                     editor.editor.chain().focus().toggleHeading({ level: 5 }).run();
                 }}
                 disabled={!editor.ready}><Fa icon={faHeading} />5</button>
-            <AiFormatter
-                documentId={data.document.id}
-                getMarkdown={() => editor.editor.getMarkdown()}
-                onFormatted={(markdown) => editor.editor.commands.setContent(markdown, { contentType: "markdown" })}
-                disabled={!editor.ready || !editor.editable} />
+            {#if editor.aiEnabled}
+                <AiFormatter
+                    documentId={data.document.id}
+                    getMarkdown={() => editor.editor.getMarkdown()}
+                    onFormatted={(markdown) => editor.editor.commands.setContent(markdown, { contentType: "markdown" })}
+                    disabled={!editor.ready || !editor.editable} />
+            {/if}
         {/if}
-        <button
-            class="editor-button"
-            title="Toggle Agent Chat"
-            aria-label="Toggle Agent Chat"
-            onclick={() => {
-                chatVisible = !chatVisible;
-            }}
-            disabled={!editor.ready}>
-            <Fa icon={faMessage} />
-        </button>
+        {#if editor.aiEnabled}
+            <button
+                class="editor-button"
+                title="Toggle Agent Chat"
+                aria-label="Toggle Agent Chat"
+                onclick={() => {
+                    chatVisible = !chatVisible;
+                }}
+                disabled={!editor.ready}>
+                <Fa icon={faMessage} />
+            </button>
+        {/if}
     </div>
 </nav>
 
@@ -219,12 +223,14 @@
         </div>
     </div>
     <div style="flex-grow: 1;"></div>
-    {#key data.document.id}
-        <ChatBox
-            bind:visible={chatVisible}
-            documentId={data.document.id}
-            getMarkdown={() => editor.editor.getMarkdown()} />
-    {/key}
+    {#if editor.aiEnabled}
+        {#key data.document.id}
+            <ChatBox
+                bind:visible={chatVisible}
+                documentId={data.document.id}
+                getMarkdown={() => editor.editor.getMarkdown()} />
+        {/key}
+    {/if}
 </div>
 
 <style>

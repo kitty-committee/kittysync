@@ -98,6 +98,7 @@ export function createHocuspocus(app: FastifyInstance): Hocuspocus<{ user: UserD
                 }
 
                 state.user = context!.user;
+                state.ai = configuration.ai !== null;
                 states.set(k, state);
 
                 // Ensure that the current user is consistent with the current state.
