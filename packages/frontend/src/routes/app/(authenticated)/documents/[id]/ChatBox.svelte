@@ -65,6 +65,9 @@
                                 <span class="author"><Fa icon={faRobot} /> Agent</span>
                             {/if}
                         </div>
+                    {:else}
+                        <div style="font-size: 40px;">✨</div>
+                        <p class="noneyet">No messages yet. Start the conversation by typing a message below.</p>
                     {/each}
                     {#if chat.status === "error"}
                         <div class="error">The assistant couldn't complete the response. Please try again.</div>
@@ -119,6 +122,11 @@
 </div>
 
 <style>
+    .noneyet {
+        text-align: center;
+        width: 50%;
+    }
+
     .user-input-message {
         background-color: transparent;
         border: 1px solid var(--text);
@@ -178,7 +186,7 @@
     .message > .bubble {
         overflow-wrap: anywhere;
         width: fit-content;
-        padding: 5px;
+        padding: 10px;
         margin-top: 5px;
         margin-bottom: 5px;
     }
