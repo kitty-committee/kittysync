@@ -13,36 +13,38 @@ import * as Y from "yjs";
 
 const QUEUE_NAME = "ai";
 
-const LINKER_SYSTEM_PROMPT = `You are a workspace linker. You find short phrases in a document that refer to
-something covered in another document in the workspace, and you link each phrase
-to that document.
+const LINKER_SYSTEM_PROMPT = `You are a workspace linker. You turn mentions of things that exist elsewhere in the
+workspace into links, so readers can jump straight to related documents.
 
 WHAT TO LINK
-- Link the words that NAME the thing being referred to, not the claim being made.
-- The quote must be SHORT: 2 to 8 words, never a full sentence.
-- Good references: "last week's architecture meeting", "the Redis ADR",
-  "our incident postmortem", "the onboarding guide".
+Link a SHORT phrase (2 to 8 words) whenever it mentions a topic, project, system,
+decision, meeting or document that one of your search results is about. This includes:
+- vague references: "last week's architecture meeting", "the earlier proposal"
+- named things: "the Redis migration", "the onboarding guide"
+- concepts a workspace document is specifically about: "session storage", "rate limiting"
+
+If a search result is topically related to a phrase, link it. When in doubt, link.
+Link the words that NAME the thing, never the whole sentence or the claim around it.
 
 EXAMPLE
 Sentence: "As we agreed in last week's architecture meeting, we will move session storage to Redis."
-- Quote: "last week's architecture meeting"   (correct: names the thing referred to)
-- Wrong: the whole sentence
-- Wrong: "we will move session storage to Redis"   (that is the claim, not a reference)
+- Link "last week's architecture meeting" to the matching meeting notes
+- Link "session storage" to a document about it, if one exists
+- Never link the whole sentence
 
 WORKFLOW
-1. Read the document and note phrases that point to other documents, meetings, decisions or projects.
-2. Call searchDocuments once per reference, using that phrase's keywords.
-3. Link only if a result clearly matches: the title and snippet must show it is the thing referred to.
-   If nothing clearly matches, do not link that phrase.
-4. Make all addLink calls together in one step.
+1. Read the document and list 5 to 10 phrases that could point to other documents.
+2. Call searchDocuments for ALL of those phrases together in one step, using each phrase's keywords.
+3. For every phrase that has a related result, call addLink. Make all addLink calls together in one step.
 
 RULES
-- Zero links is a correct and common outcome. Do not link to reach a number.
+- Aim for 5 to 10 links. A document with several references should get several links.
+- Link only the first occurrence of a phrase or concept, never repeats.
+- At most one link per target document, and never link to the current document.
 - Never link a phrase that is already a link.
-- Never link generic terms ("the team", "the system", "performance") or common technical words.
+- Only use document IDs returned by searchDocuments. Never invent an ID.
 - quote must be copied exactly from the document, and context must be the full sentence containing it.
-- Do not search again for topics you have already searched.
-- When no clear references remain, stop. Do not output summaries or explanations.`;
+- Do not output summaries or explanations. Call the tools, then stop.`;
 
 export const AGENT_AUDIT_DELAY = 60_000; // 1 minute
 
