@@ -1,12 +1,12 @@
 import { GLOBAL_PRESENCE_DOCUMENT, type UserDb } from "@kittysync/common";
 import type { fetchPayload } from "@hocuspocus/server";
 import { documentsTable } from "../../db/schema.ts";
+import type { DatabaseClient } from "../../app.ts";
 import { DocumentIdConflict } from "../errors.ts";
-import { db } from "../../app.ts";
 import { eq } from "drizzle-orm";
 import * as Y from "yjs";
 
-export async function fetch({ documentName }: fetchPayload<{ user: UserDb }>) {
+export async function fetch(db: DatabaseClient, { documentName }: fetchPayload<{ user: UserDb }>) {
     // Global presence document has no state
     if (documentName === GLOBAL_PRESENCE_DOCUMENT) {
         return null;

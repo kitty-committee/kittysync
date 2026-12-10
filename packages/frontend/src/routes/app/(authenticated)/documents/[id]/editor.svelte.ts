@@ -1,24 +1,23 @@
 import * as Y from "yjs";
 
 import {
+    SOCKET_ERROR_UNBOUND_CONNECTION,
+    SOCKET_ERROR_UNSUPPORTED_MESSAGE,
+    awarenessStateSchema,
+    editorExtensions,
+    type AwarenessState,
+    type UserDb,
+} from "@kittysync/common";
+import {
     HocuspocusProvider,
     WebSocketStatus,
     type onStatusParameters,
     type onAuthenticationFailedParameters,
     type onDisconnectParameters,
 } from "@hocuspocus/provider";
-import {
-    SOCKET_ERROR_UNBOUND_CONNECTION,
-    SOCKET_ERROR_UNSUPPORTED_MESSAGE,
-    awarenessStateSchema,
-    type AwarenessState,
-    type UserDb,
-} from "@kittysync/common";
 import { CollaborationCaret } from "@tiptap/extension-collaboration-caret";
 import { Collaboration } from "@tiptap/extension-collaboration";
 import type { Attachment } from "svelte/attachments";
-import StarterKit from "@tiptap/starter-kit";
-import { Markdown } from "@tiptap/markdown";
 import { Editor } from "@tiptap/core";
 import { untrack } from "svelte";
 
@@ -92,9 +91,8 @@ export class KittySyncEditor {
             editable: this.editable,
             element: element,
             extensions: [
-                StarterKit.configure({ undoRedo: false }),
+                ...editorExtensions,
                 Collaboration.configure({ document: ydoc, field: "content" }),
-                Markdown,
                 CollaborationCaret.configure({
                     provider: this.provider,
                     // collaboration caret requires the name and color of the user to display the caret correctly
@@ -165,6 +163,17 @@ export class KittySyncEditor {
         }
     };
 
+    public triggerReconnect = () => {
+        if (this._provider === null) return;
+        const socket = this.provider.configuration.websocketProvider;
+        if (socket.status === WebSocketStatus.Connected) {
+            this.connected = true;
+            this.error = null;
+            return;
+        }
+        void socket.connect();
+    };
+
     private updatePeers = () => {
         if (this.provider.awareness == null) {
             console.error("Provider awareness is not available.");
@@ -186,7 +195,7 @@ export class KittySyncEditor {
                 continue;
             }
 
-            peers.push({ clientId, name: state.user.name });
+            if (!peers.some((p) => p.name == state.user.name)) peers.push({ clientId, name: state.user.name });
         }
 
         this.peers = peers;
