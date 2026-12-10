@@ -282,6 +282,7 @@ export const pollNode = pollNodeSchema.extend<PollExtensionOptions>({
             let votedOptionId: string | null = null;
             let changingVote = false;
             let submittingVote = false;
+            let optionLabels: HTMLLabelElement[] = [];
 
             const dom = document.createElement("section");
             dom.className = "poll-node-view";
@@ -289,16 +290,22 @@ export const pollNode = pollNodeSchema.extend<PollExtensionOptions>({
             dom.contentEditable = "false";
 
             const fieldset = document.createElement("fieldset");
+            fieldset.className = "poll-options";
             const legend = document.createElement("legend");
+            legend.className = "poll-question";
             const status = document.createElement("p");
+            status.className = "poll-status";
             status.setAttribute("role", "status");
             const voteError = document.createElement("p");
+            voteError.className = "poll-error";
             voteError.setAttribute("role", "alert");
             const voteButton = document.createElement("button");
             voteButton.type = "button";
+            voteButton.className = "poll-vote-button";
 
             const changeButton = document.createElement("button");
             changeButton.type = "button";
+            changeButton.className = "poll-change-button";
             changeButton.textContent = "Change vote";
 
             fieldset.append(legend);
@@ -313,6 +320,7 @@ export const pollNode = pollNodeSchema.extend<PollExtensionOptions>({
                 const options = getOptions();
                 const showingVote = votedOptionId !== null && !changingVote;
                 const votedOption = options.find((option) => option.id === votedOptionId);
+                const totalVotes = (latestPoll?.options ?? []).reduce((total, option) => total + option.totalVotes, 0);
 
                 fieldset.hidden = false;
                 voteButton.hidden = showingVote;
@@ -320,16 +328,27 @@ export const pollNode = pollNodeSchema.extend<PollExtensionOptions>({
                 fieldset.disabled = submittingVote || showingVote;
                 voteButton.disabled = selectedOptionId === null || submittingVote;
                 voteButton.textContent = submittingVote ? "Saving..." : votedOptionId === null ? "Vote" : "Save change";
-                status.textContent = showingVote && votedOption ? `Your vote: ${votedOption.label}` : "";
+                status.textContent = votedOption
+                    ? `${totalVotes} ${totalVotes === 1 ? "vote" : "votes"} - Your vote: ${votedOption.label}`
+                    : `${totalVotes} ${totalVotes === 1 ? "vote" : "votes"}`;
+
+                for (const [index, label] of optionLabels.entries()) {
+                    label.classList.toggle("is-selected", options[index]?.id === selectedOptionId);
+                }
             };
 
             const renderOptions = () => {
                 legend.textContent = currentNode.attrs["question"] as string;
                 fieldset.replaceChildren(legend);
+                optionLabels = [];
+
+                const totalVotes = (latestPoll?.options ?? []).reduce((total, option) => total + option.totalVotes, 0);
 
                 for (const option of getOptions()) {
                     const label = document.createElement("label");
+                    label.className = "poll-option";
                     const radio = document.createElement("input");
+                    radio.className = "poll-option-input";
 
                     radio.type = "radio";
                     radio.name = radioGroup;
@@ -342,10 +361,31 @@ export const pollNode = pollNodeSchema.extend<PollExtensionOptions>({
                         updateControls();
                     });
 
+                    const copy = document.createElement("span");
+                    copy.className = "poll-option-copy";
+                    const optionName = document.createElement("span");
+                    optionName.className = "poll-option-name";
+                    optionName.textContent = option.label;
+
                     const resultOption = latestPoll?.options.find((result) => result.optionId === option.id);
-                    const totalVotes = resultOption?.totalVotes ?? 0;
-                    label.append(radio, document.createTextNode(`${option.label} (${totalVotes})`));
+                    const optionVotes = resultOption?.totalVotes ?? 0;
+                    const percentage = totalVotes > 0 ? (optionVotes / totalVotes) * 100 : 0;
+                    const voteCount = document.createElement("span");
+                    voteCount.className = "poll-option-votes";
+                    voteCount.textContent = `${optionVotes} ${optionVotes === 1 ? "vote" : "votes"}`;
+
+                    const progress = document.createElement("span");
+                    progress.className = "poll-option-progress";
+                    progress.setAttribute("aria-hidden", "true");
+                    const progressFill = document.createElement("span");
+                    progressFill.className = "poll-option-progress-fill";
+                    progressFill.style.width = `${percentage}%`;
+                    progress.append(progressFill);
+
+                    copy.append(optionName, voteCount, progress);
+                    label.append(radio, copy);
                     fieldset.append(label);
+                    optionLabels.push(label);
                 }
             };
 
