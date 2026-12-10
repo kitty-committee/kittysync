@@ -50,7 +50,7 @@ export async function createApp() {
     await migrate(db, { migrationsFolder: fileURLToPath(new URL("../drizzle", import.meta.url)) });
     app.decorate("db", db);
 
-    const redis = new Redis(6379, configuration.redisHost, { maxRetriesPerRequest: null });
+    const redis = new Redis(6379, configuration.redis.host, { maxRetriesPerRequest: null });
     app.decorate("redis", redis);
 
     const agents = configuration.ai === null ? null : new AgentHandler(app);
