@@ -137,7 +137,7 @@ test("two browser clients converge through latency and offline edits", async ({ 
 
         // Close the server-side connection to force disconnection before going offline
         if (offlineServer === undefined) throw new Error("First browser WebSocket server was not created");
-        await offlineServer.close({ code: 1001, reason: "simulated offline edit" });
+        await offlineServer.close({ code: 1000, reason: "simulated offline edit" });
         // Now go offline to prevent reconnection and trigger the offline event
         await firstContext.setOffline(true);
         await expect(pages[0].locator("nav")).toContainText("Disconnected");

@@ -203,7 +203,7 @@
                 onclick={() => {
                     chatVisible = !chatVisible;
                 }}
-                disabled={!editor.ready}>
+                disabled={!editor.ready && !chatVisible}>
                 <Fa icon={faMessage} />
             </button>
         {/if}
