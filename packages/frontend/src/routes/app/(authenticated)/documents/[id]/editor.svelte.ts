@@ -163,6 +163,17 @@ export class KittySyncEditor {
         }
     };
 
+    public triggerReconnect = () => {
+        if (this._provider === null) return;
+        const socket = this.provider.configuration.websocketProvider;
+        if (socket.status === WebSocketStatus.Connected) {
+            this.connected = true;
+            this.error = null;
+            return;
+        }
+        void socket.connect();
+    };
+
     private updatePeers = () => {
         if (this.provider.awareness == null) {
             console.error("Provider awareness is not available.");

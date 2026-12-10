@@ -27,8 +27,17 @@
     const editor = new KittySyncEditor({ user: data.user, editing: false });
 
     let chatVisible = $state(false);
+
+    function handleOffline() {
+        editor.connected = false;
+    }
+
+    function handleOnline() {
+        editor.triggerReconnect();
+    }
 </script>
 
+<svelte:window on:offline={handleOffline} on:online={handleOnline} />
 <svelte:head>
     <title>{data.document.title} - KittySync Editor</title>
 </svelte:head>
