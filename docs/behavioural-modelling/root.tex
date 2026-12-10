@@ -233,14 +233,9 @@ The state synchronisation model describes the following system:
 \end{definition}
 
 \begin{definition}{Deliver}
-	A node pulls an update from the redis queue, and applies it to itself, if the document state
-	it contains is newer than the state it already has. The node then removes itself from the redis
-	queue.
-\end{definition}
-
-\begin{definition}{Deliver discard}
-	A node pulls an update from the redis queue, if the document state the node contains is newer than
-	the state in the update, the node removes itself from the redis queue and discards the update.
+	A node pulls an update from the redis queue, and applies it to itself. This update is applied regardless of the
+	existing internal state of the document, since updates would be applied and merged this way in the real application.
+	Once the update is applied, the node removes itself from the queue.
 \end{definition}
 
 \section{Awareness synchronisation model}
