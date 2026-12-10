@@ -42,19 +42,25 @@
     // svelte-ignore state_referenced_locally
     const editor = new KittySyncEditor({ user: data.user, editing: false });
 
-    let chatVisible = $state(false);
     type PollOptionDraft = {
         key: number;
         label: string;
     };
 
-    let pollDialog: HTMLDialogElement;
+    let pollDialog = $state<HTMLDialogElement>();
     let pollQuestion = $state("");
     let pollOptionRows = $state<PollOptionDraft[]>([
         { key: 0, label: "" },
         { key: 1, label: "" },
     ]);
     let nextPollOptionKey = 2;
+
+    function attachPollDialog(node: HTMLDialogElement) {
+        pollDialog = node;
+        return () => {
+            if (pollDialog === node) pollDialog = undefined;
+        };
+    }
 
     function openPollDialog() {
         pollQuestion = "";
@@ -64,7 +70,7 @@
         ];
         nextPollOptionKey = 2;
         pollFormError = null;
-        pollDialog.showModal();
+        pollDialog?.showModal();
     }
 
     function addPollOption() {
@@ -84,7 +90,7 @@
             pollOptionRows.map((option) => option.label),
         );
 
-        if (inserted) pollDialog.close();
+        if (inserted) pollDialog?.close();
     }
 
     async function rollbackCreatedPoll(pollId: string): Promise<false> {
@@ -134,7 +140,7 @@
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
-                    documentId: data.documentId,
+                    documentId: data.document.id,
                     pollQuestion: question,
                     pollOptions: labels,
                 }),
@@ -181,6 +187,8 @@
 
         return true;
     }
+
+    let chatVisible = $state(false);
 
     function handleOffline() {
         editor.connected = false;
@@ -341,6 +349,13 @@
                     editor.editor.chain().focus().toggleHeading({ level: 5 }).run();
                 }}
                 disabled={!editor.ready}><Fa icon={faHeading} />5</button>
+            <button
+                transition:slide={{ axis: "x" }}
+                class="editor-button"
+                title="Create Poll"
+                aria-label="Create Poll"
+                onclick={openPollDialog}
+                disabled={!editor.ready}>Poll</button>
             {#if getFeatures().ai}
                 <AiFormatter
                     documentId={data.document.id}
@@ -367,10 +382,42 @@
 {#if editor.error}
     <p role="alert">{editor.error}</p>
 {/if}
-
 {#if editor.pollConversionError}
     <p role="alert">{editor.pollConversionError}</p>
 {/if}
+
+<dialog class="poll-dialog" {@attach attachPollDialog} aria-labelledby="poll-dialog-title">
+    <form onsubmit={submitPoll}>
+        <h2 id="poll-dialog-title">Create poll</h2>
+
+        <label>
+            Question
+            <input bind:value={pollQuestion} required />
+        </label>
+
+        {#each pollOptionRows as option, i (option.key)}
+            <div>
+                <label for={`poll-option-${option.key}`}>Option {i + 1}</label>
+                <input id={`poll-option-${option.key}`} bind:value={option.label} required />
+                <button
+                    type="button"
+                    onclick={() => removePollOption(option.key)}
+                    disabled={pollOptionRows.length <= 2}>Remove</button>
+            </div>
+        {/each}
+
+        <button type="button" onclick={addPollOption}>Add option</button>
+
+        {#if pollFormError}
+            <p role="alert">{pollFormError}</p>
+        {/if}
+
+        <div>
+            <button type="button" onclick={() => pollDialog?.close()}>Cancel</button>
+            <button type="submit" disabled={!editor.ready || !editor.editable}>Insert poll</button>
+        </div>
+    </form>
+</dialog>
 
 <!-- editor -->
 <div class="align-vertical-center-row" style:min-height="calc(100vh - {getNavbarHeight()}px)">

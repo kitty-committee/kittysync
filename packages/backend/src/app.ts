@@ -1,19 +1,12 @@
 import {
-    awarenessStateSchema,
-    GLOBAL_PRESENCE_DOCUMENT,
     pollUpdateMessageSchema,
-    type AwarenessState,
     type UserDb,
     type KittySyncFeatures,
 } from "@kittysync/common";
 import { createHocuspocus, register as registerHocus } from "./collaboration/collaboration.ts";
 import { type TokenProvider, JwtTokenProvider } from "./auth/session/session-tokens.ts";
-import { NotAuthenticated, DocumentNotFound, UpdateForbidden } from "./collaboration/errors.ts";
 import { register as registerDocuments } from "./documents/documents.routes.ts";
-import { store as dbStore } from "./collaboration/database/store.ts";
-import { fetch as dbFetch } from "./collaboration/database/fetch.ts";
 import { register as registerPolls } from "./polls/polls.routes.ts";
-import { Redis as HocusRedis } from "@hocuspocus/extension-redis";
 import { register as registerAuth } from "./auth/auth.routes.ts";
 import { POLL_UPDATE_CHANNEL } from "./polls/poll-updates.ts";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
@@ -68,88 +61,38 @@ export async function createApp() {
 
     app.decorate("tokenProvider", new JwtTokenProvider());
 
-    // This function must be async, but eslint complains there is no await!
-    // eslint-disable-next-line @typescript-eslint/require-await
-    async beforeHandleAwareness({ context, states, awareness, removedClients, connection }) {
-        // If this state update came from a server rather than straight from a client, we can skip validation!
-        // This removes the possiblity that context is undefined, since it will always be defined on client connections.
-        // We can skip the validation when this update comes from a server because the originating server will have performed the
-        // validation with the required client context present, so we can trust it is valid.
-        if (connection === undefined) {
+    const pollUpdatesSubscriber = redis.duplicate();
+
+    pollUpdatesSubscriber.on("message", (channel, rawMessage) => {
+        if (channel !== POLL_UPDATE_CHANNEL) return;
+
+        let message: unknown;
+        try {
+            message = JSON.parse(rawMessage);
+        } catch (error) {
+            app.log.error({ err: error }, "Could not parse poll update message");
             return;
         }
 
-        if (context!.user === undefined) {
-            throw new NotAuthenticated();
+        const parsed = pollUpdateMessageSchema.safeParse(message);
+        if (!parsed.success) {
+            app.log.error({ issues: parsed.error.issues }, "Ignoring invalid poll update message");
+            return;
         }
 
-        // states contains the new states being pushed to the document's awareness by a
-        // single client. Here, we verify that all of the pushed states are valid against the
-        // expected schema, and replace the user value with the server-supplied context, rather
-        // than trusting the client.
-        for (const k of states.keys()) {
-            let state: AwarenessState;
-            try {
-                state = awarenessStateSchema.parse(states.get(k));
-            } catch {
-                states.delete(k);
-                continue;
-            }
+        const document = hocuspocus.documents.get(parsed.data.documentId);
 
-            state.user = context!.user;
-            states.set(k, state);
+        document?.broadcastStateless(
+            JSON.stringify({
+                type: parsed.data.type,
+                documentId: parsed.data.documentId,
+                pollId: parsed.data.pollId,
+                poll: parsed.data.poll,
+            }),
+        );
+    });
 
-            // Ensure that the current user is consistent with the current state.
-            // Prevents client ID's from being hijacked.
-            const currentState = awareness.getStates().get(k) as AwarenessState;
-            if (currentState !== undefined && currentState.user.id !== context!.user.id) {
-                states.delete(k);
-            }
-        }
-
-        // Check if the update attempts to remove any clients which are not owned
-        // by the current user.
-        for (const id of removedClients) {
-            const state = awareness.getStates().get(id) as AwarenessState;
-            if (state === undefined) continue;
-            if (state.user.id !== context!.user.id) {
-                throw new UpdateForbidden();
-            }
-        }
-    },
-});
-const pollUpdatesSubscriber = createRedis();
-
-pollUpdatesSubscriber.on("message", (channel, rawMessage) => {
-    if (channel !== POLL_UPDATE_CHANNEL) return;
-
-    let message: unknown;
-    try {
-        message = JSON.parse(rawMessage);
-    } catch (error) {
-        app.log.error({ err: error }, "Could not parse poll update message");
-        return;
-    }
-
-    const parsed = pollUpdateMessageSchema.safeParse(message);
-    if (!parsed.success) {
-        app.log.error({ issues: parsed.error.issues }, "Ignoring invalid poll update message");
-        return;
-    }
-
-    const document = hocuspocus.documents.get(parsed.data.documentId);
-
-    document?.broadcastStateless(
-        JSON.stringify({
-            type: parsed.data.type,
-            documentId: parsed.data.documentId,
-            pollId: parsed.data.pollId,
-            poll: parsed.data.poll,
-        }),
-    );
-});
-
-await pollUpdatesSubscriber.subscribe(POLL_UPDATE_CHANNEL);
+    await pollUpdatesSubscriber.subscribe(POLL_UPDATE_CHANNEL);
 
     await app.register(fastifyCookie);
     await app.register(websocket);
@@ -172,7 +115,7 @@ await pollUpdatesSubscriber.subscribe(POLL_UPDATE_CHANNEL);
     await app.register(registerAuth);
     await app.register(registerDocuments);
     await app.register(registerPolls);
-    await app.register(registerHocus, { hocuspocus });
+    await app.register(registerHocus);
 
     app.get(
         "/api/features",

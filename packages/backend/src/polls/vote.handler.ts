@@ -1,10 +1,8 @@
 import { pollOptionTable, pollTable, pollVoteTable } from "../db/schema.ts";
-import type { FastifyReply, FastifyRequest } from "fastify";
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { POLL_UPDATE_CHANNEL } from "./poll-updates.ts";
 import { getPolls } from "./get.handlers.ts";
 import { and, eq } from "drizzle-orm";
-import { redis } from "../app.ts";
-import { db } from "../app.ts";
 import { z } from "zod/v3";
 
 const paramsSchema = z.object({
@@ -20,7 +18,7 @@ type VoteRequest = FastifyRequest<{
     Body: { optionId: string };
 }>;
 
-export async function votePoll(pollId: string, optionId: string, userId: string) {
+export async function votePoll(db: FastifyInstance["db"], pollId: string, optionId: string, userId: string) {
     const [vote] = await db
         .insert(pollVoteTable)
         .values({ pollId, optionId, userId })
@@ -47,6 +45,7 @@ export async function votePollHandler(request: VoteRequest, reply: FastifyReply)
 
     const { pollId } = params.data;
     const { optionId } = body.data;
+    const { db, redis } = request.server;
 
     try {
         const [poll] = await db
@@ -69,8 +68,8 @@ export async function votePollHandler(request: VoteRequest, reply: FastifyReply)
             return reply.code(400).send({ error: "Option does not belong to this poll." });
         }
 
-        const vote = await votePoll(pollId, optionId, request.user.id);
-        const [updatedPoll] = await getPolls({ by: "poll", id: pollId });
+        const vote = await votePoll(db, pollId, optionId, request.user.id);
+        const [updatedPoll] = await getPolls(db, { by: "poll", id: pollId });
         let realtimeUpdateSent = true;
 
         try {

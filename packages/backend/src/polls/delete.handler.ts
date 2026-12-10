@@ -1,7 +1,6 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { pollTable } from "../db/schema.ts";
 import { eq } from "drizzle-orm";
-import { db } from "../app.ts";
 import { z } from "zod/v3";
 
 type DeletePollRequest = FastifyRequest<{
@@ -23,7 +22,7 @@ export async function deletePollHandler(request: DeletePollRequest, reply: Fasti
         return reply.code(400).send({ error: "Invalid poll ID." });
     }
     try {
-        const [deletedPoll] = await db
+        const [deletedPoll] = await request.server.db
             .delete(pollTable)
             .where(eq(pollTable.id, params.data.pollId))
             .returning({ id: pollTable.id });

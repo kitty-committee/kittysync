@@ -1,7 +1,6 @@
 import { pollTable, pollOptionTable, pollVoteTable } from "../db/schema.ts";
-import { type FastifyReply, type FastifyRequest } from "fastify";
+import { type FastifyInstance, type FastifyReply, type FastifyRequest } from "fastify";
 import { and, asc, count, eq, inArray } from "drizzle-orm";
-import { db } from "../app.ts";
 import { z } from "zod/v3";
 import "dotenv/config";
 
@@ -17,7 +16,11 @@ const pollPageSchema = z.object({
     offset: z.coerce.number().int().min(0).max(Number.MAX_SAFE_INTEGER).default(0),
 });
 
-export async function getPolls(lookup: PollLookup, page: PollPage = { limit: POLL_DEFAULT_PAGE_SIZE, offset: 0 }) {
+export async function getPolls(
+    db: FastifyInstance["db"],
+    lookup: PollLookup,
+    page: PollPage = { limit: POLL_DEFAULT_PAGE_SIZE, offset: 0 },
+) {
     const condition = lookup.by === "document" ? eq(pollTable.documentId, lookup.id) : eq(pollTable.id, lookup.id);
 
     const polls = await db
@@ -103,7 +106,7 @@ export async function getPollHandler(
     try {
         const lookup: PollLookup = id !== undefined ? { by: "poll", id } : { by: "document", id: requestedId };
 
-        const polls = await getPolls(lookup, page);
+        const polls = await getPolls(request.server.db, lookup, page);
 
         if (id !== undefined && polls.length === 0) {
             reply.code(404).send({ error: "Poll not found." });
@@ -112,7 +115,7 @@ export async function getPollHandler(
         const userVotes =
             polls.length === 0
                 ? []
-                : await db
+                : await request.server.db
                       .select({
                           pollId: pollVoteTable.pollId,
                           optionId: pollVoteTable.optionId,

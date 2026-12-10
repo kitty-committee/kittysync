@@ -11,7 +11,6 @@ import {
     type PollResult,
     type UserDb,
 } from "@kittysync/common";
-import { pollNode, pollBlockNode, pollInputDetector } from "../../../../../lib/tiptap-extensions/poll-extension";
 import {
     HocuspocusProvider,
     WebSocketStatus,
@@ -19,6 +18,7 @@ import {
     type onAuthenticationFailedParameters,
     type onDisconnectParameters,
 } from "@hocuspocus/provider";
+import { pollNode, pollBlockNode, pollInputDetector } from "../../../../../lib/tiptap-extensions/poll-extension";
 import { CollaborationCaret } from "@tiptap/extension-collaboration-caret";
 import { Collaboration } from "@tiptap/extension-collaboration";
 import { SvelteMap, SvelteSet } from "svelte/reactivity";
@@ -256,7 +256,6 @@ export class KittySyncEditor {
             extensions: [
                 ...editorExtensions,
                 Collaboration.configure({ document: ydoc, field: "content" }),
-                Markdown,
                 pollNode.configure({
                     subscribeToPoll: this.subscribeToPoll,
                     onVote: this.submitPollVote,

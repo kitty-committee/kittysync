@@ -1,6 +1,5 @@
-import { type FastifyReply, type FastifyRequest } from "fastify";
+import { type FastifyInstance, type FastifyReply, type FastifyRequest } from "fastify";
 import { pollOptionTable, pollTable } from "../db/schema.ts";
-import { db } from "../app.ts";
 import { z } from "zod/v3";
 import "dotenv/config";
 
@@ -10,7 +9,12 @@ const postPollBodySchema = z.object({
     pollOptions: z.array(z.string().trim().min(1).max(255)).min(2),
 });
 
-export async function insertPoll(documentId: string, pollQuestion: string, pollOptions: string[]) {
+export async function insertPoll(
+    db: FastifyInstance["db"],
+    documentId: string,
+    pollQuestion: string,
+    pollOptions: string[],
+) {
     return db.transaction(async (tx) => {
         const [poll] = await tx.insert(pollTable).values({ documentId, pollQuestion }).returning();
 
@@ -40,7 +44,7 @@ export async function postPollHandler(request: FastifyRequest, reply: FastifyRep
 
     try {
         const { documentId, pollQuestion, pollOptions } = body.data;
-        const { poll, options } = await insertPoll(documentId, pollQuestion, pollOptions);
+        const { poll, options } = await insertPoll(request.server.db, documentId, pollQuestion, pollOptions);
         reply.header("Location", `/api/polls/${poll.id}`).code(201).send({ poll, options });
     } catch (error) {
         console.error("Error inserting poll:", error);
