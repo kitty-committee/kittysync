@@ -6,37 +6,43 @@ import { configuration } from "../configuration.ts";
 import type { FastifyInstance } from "fastify";
 import { generateText, stepCountIs } from "ai";
 import { Job, Queue, Worker } from "bullmq";
+import type { Redis } from "ioredis";
 import { sql } from "drizzle-orm";
 import * as z from "zod";
 import * as Y from "yjs";
 
 const QUEUE_NAME = "ai";
 
-const LINKER_SYSTEM_PROMPT = `You are an autonomous research linker. Your job is to analyze documents and create meaningful cross-references between them.
+const LINKER_SYSTEM_PROMPT = `You are a workspace linker. You find short phrases in a document that refer to
+something covered in another document in the workspace, and you link each phrase
+to that document.
 
-WORKFLOW:
-1. Analyze the document for key claims, concepts, and areas needing support
-2. Search for relevant documents using searchDocuments
-3. Add links using addLink to connect related content
-4. Repeat steps 2-3 until you are satisfied with the links
+WHAT TO LINK
+- Link the words that NAME the thing being referred to, not the claim being made.
+- The quote must be SHORT: 2 to 8 words, never a full sentence.
+- Good references: "last week's architecture meeting", "the Redis ADR",
+  "our incident postmortem", "the onboarding guide".
 
-CONSTRAINTS:
-- You have at most 10 steps total. Each step can include multiple tool calls.
-- Make all addLink calls you want in a single step rather than spreading them across multiple steps.
-- Search once, then link all relevant quotes from those results.
-- Do not re-search for the same or similar topics.
-- Stop when you have created 3-10 meaningful links.
+EXAMPLE
+Sentence: "As we agreed in last week's architecture meeting, we will move session storage to Redis."
+- Quote: "last week's architecture meeting"   (correct: names the thing referred to)
+- Wrong: the whole sentence
+- Wrong: "we will move session storage to Redis"   (that is the claim, not a reference)
 
-LINKING RULES:
-- Only link when the connection is genuinely meaningful
-- The quote must be exact text from the current document
-- The context must be the surrounding sentence or phrase
-- Do not link to the current document itself
-- Avoid trivial links (common terms, generic phrases)
-- Prioritize: supporting evidence > counterarguments > concept definitions > related work
+WORKFLOW
+1. Read the document and note phrases that point to other documents, meetings, decisions or projects.
+2. Call searchDocuments once per reference, using that phrase's keywords.
+3. Link only if a result clearly matches: the title and snippet must show it is the thing referred to.
+   If nothing clearly matches, do not link that phrase.
+4. Make all addLink calls together in one step.
 
-OUTPUT:
-- Call tools directly. Do not produce summaries or explanations.`;
+RULES
+- Zero links is a correct and common outcome. Do not link to reach a number.
+- Never link a phrase that is already a link.
+- Never link generic terms ("the team", "the system", "performance") or common technical words.
+- quote must be copied exactly from the document, and context must be the full sentence containing it.
+- Do not search again for topics you have already searched.
+- When no clear references remain, stop. Do not output summaries or explanations.`;
 
 export const AGENT_AUDIT_DELAY = 60_000; // 1 minute
 
@@ -60,10 +66,14 @@ export class AgentHandler {
     public readonly model: ReturnType<ReturnType<typeof createOpenAICompatible>>;
     private worker: Worker;
     private queue: Queue;
+    private queueRedis: Redis;
+    private workerRedis: Redis;
 
     public constructor(private readonly app: FastifyInstance) {
-        this.queue = new Queue(QUEUE_NAME, { connection: app.redis.duplicate() });
-        this.worker = new Worker(QUEUE_NAME, this.process, { connection: app.redis.duplicate() });
+        this.queueRedis = this.app.redis.duplicate();
+        this.workerRedis = this.app.redis.duplicate();
+        this.queue = new Queue(QUEUE_NAME, { connection: this.queueRedis });
+        this.worker = new Worker(QUEUE_NAME, this.process, { connection: this.workerRedis });
         void this.queue.setGlobalConcurrency(2);
         this.worker.on("failed", (job, err) => {
             console.error(`Job ${job?.id} failed with error: ${err.message}`);
@@ -71,10 +81,10 @@ export class AgentHandler {
 
         this.model = createOpenAICompatible({
             name: "llama-swap",
-            baseURL: configuration.ai.baseUrl,
-            apiKey: configuration.ai.apiKey,
+            baseURL: configuration.ai!.baseUrl,
+            apiKey: configuration.ai!.apiKey,
             supportsStructuredOutputs: true,
-        })(configuration.ai.model);
+        })(configuration.ai!.model);
     }
 
     private process: (job: Job) => Promise<void> = async (job: Job) => {
@@ -109,13 +119,19 @@ export class AgentHandler {
                 },
                 addLink: {
                     description:
-                        "Add a link to the current document. " +
+                        "Link a short phrase (2-8 words) to another document. " +
                         "Provide the document ID of the linked (destination) document. " +
                         "Provide the quote in the current document that should be linked to the destination document. " +
                         "Provide the context surrounding the quote for clarity. " +
                         "Both the quote and context must be an exact match to a portion of the current document.",
                     inputSchema: addLinkSchema,
                     execute: async ({ documentId, context, quote }: z.infer<typeof addLinkSchema>) => {
+                        if (quote.trim().split(/\s+/).length > 8)
+                            return {
+                                success: false,
+                                message: "Quote too long. Use at most 8 words that name the thing referred to.",
+                            };
+
                         const rows = await getDocuments(this.app.db, documentId);
                         if (rows.length === 0) return { success: false, message: "Destination document not found." };
 
@@ -207,6 +223,8 @@ export class AgentHandler {
     public async close(): Promise<void> {
         await this.worker.close();
         await this.queue.close();
+        await this.workerRedis.quit();
+        await this.queueRedis.quit();
     }
 }
 

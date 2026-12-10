@@ -18,9 +18,9 @@ const env = z
         KITTYSYNC_IS_SECURE: z.stringbool(),
         KITTYSYNC_SECRET_KEY: z.string().min(32),
         KITTYSYNC_TOKEN_LIFETIME: z.coerce.number().int().positive().default(86400), // Default to 24 hours if not specified
-        KITTYSYNC_AI_BASE_URL: z.url(),
-        KITTYSYNC_AI_API_KEY: z.string(),
-        KITTYSYNC_AI_MODEL: z.string(),
+        KITTYSYNC_AI_BASE_URL: z.url().optional(),
+        KITTYSYNC_AI_API_KEY: z.string().optional(),
+        KITTYSYNC_AI_MODEL: z.string().optional(),
     })
     .parse(process.env);
 
@@ -48,9 +48,14 @@ export const configuration = {
         host: env.KITTYSYNC_REDIS_HOST,
     },
     /// AI service configuration settings for connecting to the AI service.
-    ai: {
-        baseUrl: env.KITTYSYNC_AI_BASE_URL,
-        apiKey: env.KITTYSYNC_AI_API_KEY,
-        model: env.KITTYSYNC_AI_MODEL,
-    },
+    ai:
+        env.KITTYSYNC_AI_API_KEY === undefined ||
+        env.KITTYSYNC_AI_BASE_URL === undefined ||
+        env.KITTYSYNC_AI_MODEL === undefined
+            ? null
+            : {
+                  baseUrl: env.KITTYSYNC_AI_BASE_URL,
+                  apiKey: env.KITTYSYNC_AI_API_KEY,
+                  model: env.KITTYSYNC_AI_MODEL,
+              },
 };

@@ -124,7 +124,7 @@ export function createHocuspocus(app: FastifyInstance): Hocuspocus<{ user: UserD
             idleTimers.set(
                 documentName,
                 setTimeout(() => {
-                    void app.agents.addJob(documentName, document);
+                    if (app.agents) void app.agents.addJob(documentName, document);
                     idleTimers.delete(documentName);
                 }, AGENT_AUDIT_DELAY),
             );
