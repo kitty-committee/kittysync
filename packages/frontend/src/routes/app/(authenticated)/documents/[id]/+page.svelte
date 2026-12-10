@@ -15,6 +15,7 @@
     } from "@fortawesome/free-solid-svg-icons";
     import { KittySyncEditor } from "./editor.svelte.js";
     import { getNavbarHeight, getFeatures } from "#lib";
+    import SiteHeader from "#lib/SiteHeader.svelte";
     import AiFormatter from "./AiFormatter.svelte";
     import { slide } from "svelte/transition";
     import ChatBox from "./ChatBox.svelte";
@@ -205,19 +206,8 @@
     <title>{data.document.title} - KittySync Editor</title>
 </svelte:head>
 
-<!-- top bar -->
-<nav>
-    <div class="top-bar">
-        <div class="horizontal-flex">
-            <button
-                class="large-editor-button"
-                title="Return to Documents"
-                aria-label="Return to Documents"
-                onclick={() => {
-                    goto(resolve("/app/(authenticated)/documents"));
-                }}><Fa class="fa-2x" icon={faArrowLeft} /></button>
-            <h1>{data.document.title}</h1>
-        </div>
+{#snippet actions()}
+    <div class="editor-header-actions">
         <!-- connection status box -->
         <div class="connection-status">
             <div>
@@ -240,7 +230,17 @@
             </div>
         </div>
     </div>
-    <div class="align-vertical-center-row wrap" style="border-top: 1px solid var(--text); padding: 10px 0 10px 0">
+{/snippet}
+
+{#snippet toolbar()}
+    <div class="align-vertical-center-row wrap editor-toolbar">
+        <button
+            class="editor-button"
+            title="Return to Documents"
+            aria-label="Return to Documents"
+            onclick={() => {
+                goto(resolve("/app/(authenticated)/documents"));
+            }}><Fa class="fa-2x" icon={faArrowLeft} /></button>
         <button
             class="editor-button"
             title="Change Between Edit and View Mode"
@@ -381,7 +381,9 @@
             </button>
         {/if}
     </div>
-</nav>
+{/snippet}
+
+<SiteHeader title={data.document.title} {actions} {toolbar} />
 
 {#if editor.error}
     <p role="alert">{editor.error}</p>
@@ -486,25 +488,6 @@
     }
 
     .editor-button:hover {
-        background-color: var(--overlay0);
-    }
-
-    .large-editor-button {
-        width: 50px;
-        height: 50px;
-        min-height: 50px;
-        min-width: 50px;
-        font-size: 2em;
-        border-radius: 100%;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        padding-bottom: 5px;
-        border: none;
-        background-color: transparent;
-    }
-
-    .large-editor-button:hover {
         background-color: var(--overlay0);
     }
 
@@ -703,12 +686,42 @@
         display: flex;
         align-items: right;
         justify-content: right;
+        margin-left: 15px;
     }
 
-    .top-bar {
+    .editor-header-actions {
         display: flex;
         align-items: center;
-        justify-content: space-between;
+        gap: 1rem;
+        margin-left: auto;
+        flex-wrap: wrap;
+    }
+
+    .editor-toolbar {
+        justify-content: center;
+        gap: 0.35rem;
+    }
+
+    .connection-status h3 {
+        margin: 0;
+        font-size: 0.9rem;
+    }
+
+    .connection-status {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        margin: 0;
+    }
+
+    @media (max-width: 760px) {
+        .editor-header-actions {
+            margin-left: 0;
+        }
+
+        .connection-status {
+            flex-wrap: wrap;
+        }
     }
 
     .document {

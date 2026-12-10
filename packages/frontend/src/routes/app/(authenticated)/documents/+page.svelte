@@ -1,9 +1,10 @@
 <script lang="ts">
     import { faFile } from "@fortawesome/free-solid-svg-icons";
+    import ThemePicker from "#lib/ThemePicker.svelte";
     import { getUserCount } from "../+layout.svelte";
+    import SiteHeader from "#lib/SiteHeader.svelte";
     import { invalidate } from "$app/navigation";
     import { resolve } from "$app/paths";
-    import ThemePicker from "#lib/ThemePicker.svelte";
     import Fa from "svelte-fa";
 
     let props = $props();
@@ -46,20 +47,14 @@
     }
 </script>
 
-<nav>
-    <div class="top-bar">
-        <div class="vertical-flex" style="padding: 10px auto 10px auto;">
-            <div class="horizontal-flex">
-                <h1>Documents</h1>
-            </div>
-            <div class="horizontal-flex link-bar">
-                <a href={resolve("/app")}>Home</a>
-                <p>Online users: {getUserCount() === -1 ? "???" : getUserCount()}</p>
-            </div>
-        </div>
+{#snippet actions()}
+    <div class="document-header-actions">
+        <p>Online users: {getUserCount() === -1 ? "???" : getUserCount()}</p>
         <ThemePicker />
     </div>
-</nav>
+{/snippet}
+
+<SiteHeader title="Documents" {actions} />
 
 <main class="main-content">
     <div class="card">
@@ -98,19 +93,15 @@
 </main>
 
 <style>
-    .top-bar {
+    .document-header-actions {
         display: flex;
         align-items: center;
-        justify-content: space-between;
-        padding: 10px 0px 0px 10px;
+        gap: 1rem;
+        flex-wrap: wrap;
     }
 
-    .link-bar {
-        padding: 10px 5px 10px 5px;
-    }
-
-    .horizontal-flex {
-        gap: 20px;
+    .document-header-actions p {
+        margin: 0;
     }
 
     .main-content {

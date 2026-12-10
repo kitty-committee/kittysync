@@ -1,7 +1,13 @@
 <script lang="ts">
     import screenshot from "#lib/assets/screenshot.png";
+    import SiteHeader from "#lib/SiteHeader.svelte";
     import { resolve } from "$app/paths";
 </script>
+
+{#snippet actions()}
+    <a class="login-link" href={resolve("/app/login")}>Log in</a>
+    <a class="signup-link primary-action" href={resolve("/app/signup")}>Sign up</a>
+{/snippet}
 
 <svelte:head>
     <title>KittySync - collaborate on documents</title>
@@ -10,15 +16,7 @@
         content="Write together in real time, see who’s present, and bring polls, voting, rich-text formatting, and AI-assisted formatting into your documents." />
 </svelte:head>
 
-<header class="site-header">
-    <div class="header-inner">
-        <a class="brand" href={resolve("/")}>KittySync</a>
-        <nav aria-label="Account">
-            <a class="login-link" href={resolve("/app/login")}>Log in</a>
-            <a class="signup-link" href={resolve("/app/signup")}>Sign up</a>
-        </nav>
-    </div>
-</header>
+<SiteHeader {actions} />
 
 <main>
     <section class="hero" aria-labelledby="hero-title">
@@ -44,39 +42,6 @@
 </main>
 
 <style>
-    .site-header {
-        border-bottom: 1px solid var(--surface0);
-    }
-
-    .header-inner {
-        width: min(1160px, calc(100% - 3rem));
-        min-height: 76px;
-        margin: 0 auto;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 1rem;
-    }
-
-    .brand {
-        color: var(--text);
-        font-size: 1.25rem;
-        font-weight: 750;
-        letter-spacing: -0.04em;
-        text-decoration: none;
-    }
-
-    .site-header nav {
-        position: static;
-        z-index: auto;
-        top: auto;
-        display: flex;
-        align-items: center;
-        gap: 1.35rem;
-        border: 0;
-        background: transparent;
-    }
-
     .login-link {
         color: var(--text);
         font-weight: 600;
@@ -87,7 +52,7 @@
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        min-height: 46px;
+        min-height: 42px;
         padding: 0.7rem 1.1rem;
         border: 1px solid transparent;
         border-radius: 0.65rem;
@@ -215,17 +180,11 @@
     }
 
     @media (max-width: 480px) {
-        .header-inner,
         .hero {
             width: calc(100% - 2rem);
         }
 
-        .site-header nav {
-            gap: 0.85rem;
-        }
-
-        .site-header .signup-link {
-            min-height: 42px;
+        .signup-link {
             padding-inline: 0.8rem;
         }
 

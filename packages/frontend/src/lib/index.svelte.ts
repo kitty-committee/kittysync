@@ -6,15 +6,15 @@ let navbarHeight = $state(0);
 
 export function getNavbarHeight() {
     onMount(() => {
-        const navbar = document.querySelector("nav");
-        if (!navbar) return;
+        const header = document.querySelector<HTMLElement>(".site-header");
+        if (!header) return;
 
-        navbarHeight = navbar.clientHeight ?? 0;
+        navbarHeight = header.clientHeight ?? 0;
         const observer = new ResizeObserver(() => {
-            navbarHeight = navbar.clientHeight ?? 0;
+            navbarHeight = header.clientHeight ?? 0;
         });
 
-        observer.observe(navbar);
+        observer.observe(header);
 
         return () => {
             observer.disconnect();
