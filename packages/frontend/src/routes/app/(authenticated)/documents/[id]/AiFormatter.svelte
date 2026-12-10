@@ -28,6 +28,7 @@
     });
 
     async function formatDocument() {
+        if (!confirm("Are you sure you want to reformat the document? This will overwrite the current text.")) return;
         if (isFormatting || disabled) return;
 
         const originalMarkdown = getMarkdown();
