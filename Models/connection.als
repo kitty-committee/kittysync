@@ -45,6 +45,7 @@ fact init {
   no clients
   no connecting
   no refused
+  no handledMessages
   all c : Client | c.connectionAttempts = 0
 }
 
@@ -210,7 +211,7 @@ check connectionsAreReattempted
 // Now check message delivery
 // This fact ensures that where a message exists, it will always be delivered to a node
 fact {
-  all m : Message, n : Node | m not in n.handledMessages implies eventually always ( m in n.handledMessages )
+  all m : Message | m not in Node.handledMessages implies eventually always ( m in Node.handledMessages )
 }
 
 assert stringMessagesCauseDisconnect {
