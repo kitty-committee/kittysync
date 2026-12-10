@@ -118,7 +118,7 @@ export function createHocuspocus(app: FastifyInstance): Hocuspocus<{ user: UserD
 
         // eslint-disable-next-line @typescript-eslint/require-await
         async onChange({ documentName, document, context }) {
-            if (context?.user?.id === AGENT_CONTEXT.user.id) return;
+            if (!context?.user) return;
 
             clearTimeout(idleTimers.get(documentName));
             idleTimers.set(

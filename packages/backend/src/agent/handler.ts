@@ -128,6 +128,11 @@ export class AgentHandler {
                         "Both the quote and context must be an exact match to a portion of the current document.",
                     inputSchema: addLinkSchema,
                     execute: async ({ documentId, context, quote }: z.infer<typeof addLinkSchema>) => {
+                        if (!quote.trim())
+                            return {
+                                success: false,
+                                message: "Quote cannot be empty.",
+                            };
                         if (quote.trim().split(/\s+/).length > 8)
                             return {
                                 success: false,
@@ -185,7 +190,10 @@ export class AgentHandler {
                     const from = plain.indexOf(context);
                     if (from === -1) continue;
 
-                    candidates.push({ text: node, index: from + context.indexOf(quote) });
+                    const quoteOffset = context.indexOf(quote);
+                    if (quoteOffset === -1) continue;
+
+                    candidates.push({ text: node, index: from + quoteOffset });
                 }
 
                 // If there's exactly one candidate, apply the link
@@ -203,7 +211,7 @@ export class AgentHandler {
 
     private async search(keywords: string[], exclude: string) {
         const keywordsStr = keywords
-            .map((k) => k.replace(/[^a-zA-Z0-9 ]/g, "").trim())
+            .map((k) => k.replace(/[^\p{L}\p{N} ]/gu, "").trim())
             .filter(Boolean)
             .join(" or ");
 
