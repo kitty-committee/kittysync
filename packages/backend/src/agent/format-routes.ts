@@ -53,7 +53,7 @@ export const formatRoutes: FastifyPluginCallback = (app, _opts, done) => {
         }
 
         try {
-            const { text } = await generateText({
+            const { text, finishReason } = await generateText({
                 model: request.server.agents.model,
                 system: FORMAT_SYSTEM_PROMPT,
                 prompt: `<document>\n${body.data.markdown}\n</document>`,
@@ -66,6 +66,13 @@ export const formatRoutes: FastifyPluginCallback = (app, _opts, done) => {
             if (!markdown) {
                 request.log.error({ documentId: params.data.id }, "AI returned an empty formatted document");
                 return reply.code(502).send({ error: "The AI returned an empty response" });
+            }
+
+            if (finishReason === "length") {
+                request.log.error({ documentId: params.data.id }, "AI returned a truncated formatted document");
+                return reply
+                    .code(502)
+                    .send({ error: "The AI response was truncated. Please try again with a shorter document." });
             }
 
             return reply.send({ markdown });
