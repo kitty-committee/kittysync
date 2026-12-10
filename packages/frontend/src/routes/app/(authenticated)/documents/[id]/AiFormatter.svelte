@@ -20,6 +20,7 @@
         if (isFormatting || disabled) return;
 
         const originalMarkdown = getMarkdown();
+        const requestedDocumentId = documentId;
 
         if (!originalMarkdown.trim()) {
             alert("There is no document text to format.");
@@ -52,7 +53,7 @@
             }
 
             // Avoid replacing newer edits made while formatting was in progress.
-            if (getMarkdown() !== originalMarkdown) {
+            if (documentId !== requestedDocumentId || getMarkdown() !== originalMarkdown) {
                 alert("The document changed while formatting. Try again to format the latest version.");
                 return;
             }
