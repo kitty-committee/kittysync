@@ -1,5 +1,6 @@
 <script lang="ts">
     import { faWandSparkles, faRotateRight } from "@fortawesome/free-solid-svg-icons";
+    import { onDestroy } from "svelte";
     import Fa from "svelte-fa";
 
     let {
@@ -15,6 +16,8 @@
     } = $props();
 
     let isFormatting = $state(false);
+    let destroyed = $state(false);
+    onDestroy(() => { destroyed = true; });
 
     async function formatDocument() {
         if (isFormatting || disabled) return;
@@ -53,13 +56,13 @@
             }
 
             // Avoid replacing newer edits made while formatting was in progress.
-            if (documentId !== requestedDocumentId || getMarkdown() !== originalMarkdown) {
-                alert("The document changed while formatting. Try again to format the latest version.");
+            if (destroyed || documentId !== requestedDocumentId || getMarkdown() !== originalMarkdown) {
                 return;
             }
 
             onFormatted(result.markdown);
         } catch (cause) {
+            if (destroyed) return;
             console.error("Failed to format document:", cause);
             alert("Unable to format the document. Please try again.");
         } finally {
