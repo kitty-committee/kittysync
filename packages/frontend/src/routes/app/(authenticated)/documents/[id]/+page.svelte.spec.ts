@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-svelte";
 import DocumentPage from "./+page.svelte";
-import { page } from "vitest/browser";
 
 type ProviderOptions = {
     url: string;
@@ -16,11 +15,24 @@ type ProviderOptions = {
 type Awareness = {
     states: Map<number, unknown>;
     getStates: () => Map<number, unknown>;
+    getLocalState: () => unknown | null;
+    setLocalState: (state: unknown | null) => void;
+};
+
+type WebsocketProviderHarness = {
+    status: string;
+    listeners: Map<string, Set<(event: { status: string }) => void>>;
+    on: (event: string, handler: (event: { status: string }) => void) => void;
+    off: (event: string, handler: (event: { status: string }) => void) => void;
+    emit: (event: string, payload: { status: string }) => void;
+    connect: ReturnType<typeof vi.fn>;
+    disconnect: ReturnType<typeof vi.fn>;
 };
 
 type ProviderHarness = {
     options: ProviderOptions;
     awareness: Awareness | null;
+    configuration: { websocketProvider: WebsocketProviderHarness };
     listeners: Map<string, Set<() => void>>;
     on: (event: string, handler: () => void) => void;
     off: (event: string, handler: () => void) => void;
@@ -33,8 +45,7 @@ type EditorHarness = {
         element: HTMLElement;
         editable: boolean;
     };
-    editable: boolean;
-    setEditable: (editable: boolean) => void;
+    setEditable: ReturnType<typeof vi.fn>;
     getMarkdown: () => string;
     destroy: ReturnType<typeof vi.fn>;
 };
@@ -47,19 +58,64 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@hocuspocus/provider", () => ({
+    WebSocketStatus: {
+        Connecting: "connecting",
+        Connected: "connected",
+        Disconnected: "disconnected",
+    },
     HocuspocusProvider: class {
         options: ProviderOptions;
         awareness: Awareness | null = {
-            states: new Map(),
+            states: new Map([[1, {}]]),
             getStates() {
                 return this.states;
             },
+            getLocalState() {
+                return this.states.get(1) ?? null;
+            },
+            setLocalState(state) {
+                if (state === null) {
+                    this.states.delete(1);
+                } else {
+                    this.states.set(1, state);
+                }
+            },
         };
+        configuration: ProviderHarness["configuration"];
         listeners = new Map<string, Set<() => void>>();
         destroy = vi.fn();
 
         constructor(options: ProviderOptions) {
             this.options = options;
+            const socket: WebsocketProviderHarness = {
+                status: "connected",
+                listeners: new Map(),
+                on(event, handler) {
+                    const handlers = this.listeners.get(event) ?? new Set();
+                    handlers.add(handler);
+                    this.listeners.set(event, handlers);
+                },
+                off(event, handler) {
+                    this.listeners.get(event)?.delete(handler);
+                },
+                emit(event, payload) {
+                    this.listeners.get(event)?.forEach((handler) => handler(payload));
+                },
+                connect: vi.fn(),
+                disconnect: vi.fn(),
+            };
+            socket.connect.mockImplementation(() => {
+                socket.status = "connected";
+                socket.emit("status", { status: socket.status });
+                this.options.onStatus({ status: socket.status });
+                this.emit("open");
+            });
+            socket.disconnect.mockImplementation(() => {
+                socket.status = "disconnected";
+                socket.emit("status", { status: socket.status });
+                this.options.onStatus({ status: socket.status });
+            });
+            this.configuration = { websocketProvider: socket };
             mocks.providers.push(this);
         }
 
@@ -82,18 +138,16 @@ vi.mock("@hocuspocus/provider", () => ({
 vi.mock("@tiptap/core", () => ({
     Editor: class {
         options: EditorHarness["options"];
-        editable: boolean;
         destroy = vi.fn();
 
         constructor(options: EditorHarness["options"]) {
             this.options = options;
-            this.editable = options.editable;
             mocks.editors.push(this);
         }
 
-        setEditable(editable: boolean) {
-            this.editable = editable;
-        }
+        setEditable = vi.fn((editable: boolean) => {
+            this.options.editable = editable;
+        });
 
         getMarkdown() {
             return "";
@@ -125,8 +179,18 @@ vi.mock("$app/paths", () => ({
     resolve: mocks.resolve,
 }));
 
+vi.mock("$app/forms", () => ({
+    enhance: vi.fn(),
+}));
+
 const documentData = {
     documentId: "notes.md",
+    document: {
+        id: "notes.md",
+        title: "notes.md",
+        content: "",
+        authorId: "00000000-0000-4000-8000-000000000001",
+    },
     user: {
         id: "00000000-0000-4000-8000-000000000001",
         name: "test-user",
@@ -134,15 +198,15 @@ const documentData = {
     },
 };
 
-function renderDocumentPage() {
-    render(DocumentPage, { data: documentData });
+async function renderDocumentPage() {
+    const screen = await render(DocumentPage, { data: documentData });
 
     const provider = mocks.providers[0];
     if (!provider) {
         throw new Error("The document page did not create a Hocuspocus provider.");
     }
 
-    return provider;
+    return { provider, screen };
 }
 
 function getEditor() {
@@ -167,64 +231,65 @@ describe("document page", () => {
     });
 
     it("enables editing only after the collaboration provider connects and syncs", async () => {
-        const provider = renderDocumentPage();
-        const changeViewButton = page.getByRole("button", { name: "Change View" });
+        const { provider, screen } = await renderDocumentPage();
+        const changeViewButton = screen.getByTitle("Change Between Edit and View Mode");
 
         expect(provider.options.url).toBe("/api/collaboration");
         expect(provider.options.name).toBe("notes.md");
-        await expect.element(page.getByText("Disconnected")).toBeInTheDocument();
-        await expect.element(page.getByText("0 connected users")).toBeInTheDocument();
+        await expect.element(screen.getByText("Status: Disconnected", { exact: true })).toBeInTheDocument();
+        await expect.element(screen.getByText("No users connected")).toBeInTheDocument();
         await expect.element(changeViewButton).toBeDisabled();
 
         provider.options.onStatus({ status: "connected" });
-        await expect.element(page.getByText("Connected", { exact: true })).toBeInTheDocument();
+        await expect.element(screen.getByText("Status: Connected", { exact: true })).toBeInTheDocument();
         await expect.element(changeViewButton).toBeDisabled();
 
         provider.options.onSynced();
         await expect.element(changeViewButton).toBeEnabled();
         expect(mocks.editors).toHaveLength(1);
-        expect(getEditor().editable).toBe(false);
+        expect(getEditor().options.editable).toBe(false);
     });
 
     it("shows a specific alert when authentication fails because the document was not found", async () => {
-        const provider = renderDocumentPage();
+        const { provider, screen } = await renderDocumentPage();
 
         provider.options.onAuthenticationFailed({ reason: "document-not-found" });
 
-        await expect.element(page.getByRole("alert")).toHaveTextContent("document-not-found");
+        await expect.element(screen.getByRole("alert")).toHaveTextContent("document-not-found");
     });
 
     it("shows a generic safe alert for other authentication failures", async () => {
-        const provider = renderDocumentPage();
+        const { provider, screen } = await renderDocumentPage();
 
         provider.options.onAuthenticationFailed({ reason: "permission-denied" });
 
-        await expect.element(page.getByRole("alert")).toHaveTextContent("permission-denied");
+        await expect.element(screen.getByRole("alert")).toHaveTextContent("permission-denied");
     });
 
     it("shows a reconnect alert when the provider closes an unbound connection", async () => {
-        const provider = renderDocumentPage();
+        const { provider, screen } = await renderDocumentPage();
 
         provider.options.onDisconnect({ event: new CloseEvent("close", { code: 4001 }) });
 
         await expect
-            .element(page.getByRole("alert"))
+            .element(screen.getByRole("alert"))
             .toHaveTextContent("Unable to connect to the document. Please try again.");
     });
 
     it("shows a sync alert when the provider closes for an unsupported message", async () => {
-        const provider = renderDocumentPage();
+        const { provider, screen } = await renderDocumentPage();
 
         provider.options.onDisconnect({ event: new CloseEvent("close", { code: 4002 }) });
 
         await expect
-            .element(page.getByRole("alert"))
+            .element(screen.getByRole("alert"))
             .toHaveTextContent("Unable to sync the document. Please try again.");
     });
 
     it("displays users from provider awareness updates", async () => {
-        const provider = renderDocumentPage();
+        const { provider, screen } = await renderDocumentPage();
 
+        provider.awareness?.states.clear();
         provider.awareness?.states.set(101, {
             user: { ...documentData.user, name: "alice" },
         });
@@ -233,30 +298,89 @@ describe("document page", () => {
         });
         provider.emit("awarenessChange");
 
-        await expect.element(page.getByText("2 connected users")).toBeInTheDocument();
-        await expect.element(page.getByRole("listitem").nth(0)).toHaveTextContent("alice");
-        await expect.element(page.getByRole("listitem").nth(1)).toHaveTextContent("bobby");
+        await expect.element(screen.getByRole("listitem").nth(0)).toHaveTextContent("alice");
+        await expect.element(screen.getByRole("listitem").nth(1)).toHaveTextContent("bobby");
     });
 
-    it("toggles the synced editor between view and edit mode", async () => {
-        const provider = renderDocumentPage();
+    it("waits for populated awareness before updating connected users", async () => {
+        const consoleError = vi.spyOn(console, "error");
+        const { provider, screen } = await renderDocumentPage();
+
+        provider.emit("awarenessChange");
+
+        await expect.element(screen.getByText("No users connected")).toBeInTheDocument();
+        expect(consoleError).not.toHaveBeenCalledWith("Failed to parse awareness state:", expect.anything());
+        consoleError.mockRestore();
+
+        provider.awareness?.states.set(1, {
+            user: { ...documentData.user, name: "alice" },
+        });
+        provider.emit("awarenessChange");
+
+        await expect.element(screen.getByRole("listitem")).toHaveTextContent("alice");
+    });
+
+    it("reconnects the existing collaboration session after a BFCache restore", async () => {
+        const { provider, screen } = await renderDocumentPage();
+        const socket = provider.configuration.websocketProvider;
+
         provider.options.onStatus({ status: "connected" });
         provider.options.onSynced();
 
-        const changeViewButton = page.getByRole("button", { name: "Change View" });
+        const changeViewButton = screen.getByTitle("Change Between Edit and View Mode");
+        await expect.element(screen.getByText("Status: Connected", { exact: true })).toBeInTheDocument();
+        await expect.element(changeViewButton).toBeEnabled();
+        await changeViewButton.click();
+        expect(getEditor().options.editable).toBe(true);
+
+        window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: false }));
+        expect(mocks.providers).toHaveLength(1);
+        expect(socket.disconnect).not.toHaveBeenCalled();
+
+        window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
+
+        expect(mocks.providers).toHaveLength(1);
+        expect(provider.destroy).not.toHaveBeenCalled();
+        expect(socket.disconnect).toHaveBeenCalledOnce();
+        expect(socket.connect).toHaveBeenCalledOnce();
+        expect(provider.awareness?.getLocalState()).toEqual({ user: documentData.user });
+        expect(getEditor().destroy).not.toHaveBeenCalled();
+        expect(getEditor().options.editable).toBe(true);
+        await expect.element(screen.getByText("Status: Connected", { exact: true })).toBeInTheDocument();
+        await expect.element(changeViewButton).toBeEnabled();
+
+        provider.emit("awarenessChange");
+        await expect.element(screen.getByRole("listitem")).toHaveTextContent("test-user");
+    });
+
+    it("toggles the synced editor between view and edit mode", async () => {
+        const { provider, screen } = await renderDocumentPage();
+        provider.options.onStatus({ status: "connected" });
+        provider.options.onSynced();
+
+        const changeViewButton = screen.getByTitle("Change Between Edit and View Mode");
         const editor = getEditor();
 
-        await changeViewButton.click();
-        expect(editor.editable).toBe(true);
+        await expect.element(changeViewButton).toBeEnabled();
+
+        expect(editor).toBeDefined();
 
         await changeViewButton.click();
-        expect(editor.editable).toBe(false);
+        await expect.element(changeViewButton).toHaveAttribute("aria-pressed", "true");
+        expect(editor).toBe(mocks.editors[0]);
+        expect(editor.setEditable).toHaveBeenCalledWith(true);
+        expect(editor.options.editable).toBe(true);
+
+        await changeViewButton.click();
+        await expect.element(changeViewButton).toHaveAttribute("aria-pressed", "false");
+        expect(editor.setEditable).toHaveBeenCalledWith(false);
+        expect(editor.options.editable).toBe(false);
     });
 
     it("navigates back to the documents list", async () => {
-        renderDocumentPage();
+        const { screen } = await renderDocumentPage();
 
-        await page.getByRole("button", { name: "Back" }).click();
+        await screen.getByTitle("Return to Documents").click();
 
         expect(mocks.resolve).toHaveBeenCalledWith("/app/(authenticated)/documents");
         expect(mocks.goto).toHaveBeenCalledWith("/app/(authenticated)/documents");

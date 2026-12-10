@@ -2,7 +2,6 @@ import { userCredentialsSchema, type UserCredentials } from "@kittysync/common";
 import { type FastifyReply, type FastifyRequest } from "fastify";
 import { usersTable } from "../../db/schema.ts";
 import { DrizzleQueryError } from "drizzle-orm";
-import { db } from "../../app.ts";
 import { ZodError } from "zod";
 import bcrypt from "bcrypt";
 
@@ -56,7 +55,9 @@ export async function postUserHandler(request: FastifyRequest, reply: FastifyRep
     body.password = await bcrypt.hash(body.password, saltRounds);
 
     try {
-        await db.insert(usersTable).values({ ...body, color: COLOURS[Math.floor(Math.random() * COLOURS.length)] });
+        await request.server.db
+            .insert(usersTable)
+            .values({ ...body, color: COLOURS[Math.floor(Math.random() * COLOURS.length)] });
     } catch (error) {
         if (error instanceof DrizzleQueryError) {
             if ((error as { cause?: { code?: string } }).cause?.code === "23505") {

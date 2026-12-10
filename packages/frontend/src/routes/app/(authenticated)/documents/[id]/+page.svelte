@@ -1,200 +1,322 @@
 <script lang="ts">
     import {
-        SOCKET_ERROR_UNBOUND_CONNECTION,
-        SOCKET_ERROR_UNSUPPORTED_MESSAGE,
-        awarenessStateSchema,
-        type AwarenessState,
-        type UserDb,
-    } from "@kittysync/common";
-    import { CollaborationCaret } from "@tiptap/extension-collaboration-caret";
-    import { Collaboration } from "@tiptap/extension-collaboration";
-    import { HocuspocusProvider } from "@hocuspocus/provider";
-    import SvelteMarkdown from "@humanspeak/svelte-markdown";
-    import StarterKit from "@tiptap/starter-kit";
-    import { Markdown } from "@tiptap/markdown";
+        faBold,
+        faItalic,
+        faUnderline,
+        faStrikethrough,
+        faListOl,
+        faListUl,
+        faHeading,
+        faEye,
+        faPen,
+        faMessage,
+        faArrowLeft,
+    } from "@fortawesome/free-solid-svg-icons";
+    import { KittySyncEditor } from "./editor.svelte.js";
+    import { getNavbarHeight, getFeatures } from "#lib";
+    import AiFormatter from "./AiFormatter.svelte";
+    import { slide } from "svelte/transition";
+    import ChatBox from "./ChatBox.svelte";
     import { goto } from "$app/navigation";
-    import { Editor } from "@tiptap/core";
     import { resolve } from "$app/paths";
-    import { onMount } from "svelte";
-    import * as Y from "yjs";
-
-    let connected = $state(false);
-    let documentLoaded = $state(false);
-    let inEditMode = $state(false);
-    let connectionError = $state("");
-    let editorElement = $state<HTMLDivElement | undefined>(undefined);
-    let editor: Editor | null = null;
-    let markdownContent = $state("");
-
-    type ConnectedUser = {
-        clientId: number;
-        name: string;
-    };
+    import Fa from "svelte-fa";
 
     let { data } = $props();
 
-    let connectedUsers = $state<ConnectedUser[]>([]);
+    // svelte-ignore state_referenced_locally
+    const editor = new KittySyncEditor({ user: data.user, editing: false });
 
-    function attachEditorElement(element: HTMLDivElement) {
-        editorElement = element;
-        return () => {
-            editorElement = undefined;
-        };
+    let chatVisible = $state(false);
+
+    function handleOffline() {
+        editor.connected = false;
     }
 
-    onMount(() => {
-        const ydoc = new Y.Doc();
-        //replace with actual username from auth context when frontend helper is made.
-        const provider = new HocuspocusProvider({
-            url: "/api/collaboration",
-            name: data.documentId,
-            document: ydoc,
-            onStatus: ({ status }) => {
-                connected = status === "connected";
-                if (connected) {
-                    connectionError = "";
-                }
-            },
-            onAuthenticationFailed: ({ reason }) => {
-                connectionError = reason;
-            },
-            onDisconnect: ({ event }) => {
-                if (event.code === SOCKET_ERROR_UNBOUND_CONNECTION) {
-                    connectionError = "Unable to connect to the document. Please try again.";
-                } else if (event.code === SOCKET_ERROR_UNSUPPORTED_MESSAGE) {
-                    connectionError = "Unable to sync the document. Please try again.";
-                }
-            },
-            onSynced: () => {
-                if (editor) return;
-                if (!editorElement) {
-                    console.error("Tiptap editor element is not available.");
-                    return;
-                }
-
-                editor = new Editor({
-                    element: editorElement,
-                    extensions: [
-                        StarterKit.configure({ undoRedo: false }),
-                        Collaboration.configure({ document: ydoc, field: "content" }),
-                        Markdown,
-                        CollaborationCaret.configure({
-                            provider,
-                            // collaboration caret requires the name and color of the user to display the caret correctly
-                            user: data.user satisfies UserDb & { name: string; color: string },
-                        }),
-                    ],
-                    editable: inEditMode,
-
-                    onUpdate: ({ editor }) => {
-                        markdownContent = editor.getMarkdown();
-                    },
-                });
-                markdownContent = editor.getMarkdown();
-                documentLoaded = true;
-            },
-        });
-
-        provider.on("open", () => {
-            const awareness = provider.awareness;
-            if (awareness != null) {
-                const localState = awareness.getLocalState();
-                if (localState != null && awarenessStateSchema.safeParse(localState).success) {
-                    awareness.setLocalState(localState);
-                }
-            }
-        });
-
-        const updateConnectedUsers = () => {
-            if (provider.awareness == null) {
-                console.error("Provider awareness is not available.");
-                return;
-            }
-
-            const users: ConnectedUser[] = [];
-            for (const [clientId, s] of provider.awareness.getStates()) {
-                let state: AwarenessState;
-                try {
-                    state = awarenessStateSchema.parse(s);
-                } catch (error) {
-                    console.error("Failed to parse awareness state:", error);
-                    continue;
-                }
-
-                users.push({ clientId, name: state.user.name });
-            }
-
-            connectedUsers = users;
-        };
-
-        provider.on("awarenessChange", updateConnectedUsers);
-        updateConnectedUsers();
-
-        return () => {
-            editor?.destroy();
-            editor = null;
-            provider.off("awarenessChange", updateConnectedUsers);
-            provider.destroy();
-            ydoc.destroy();
-            connected = false;
-            documentLoaded = false;
-        };
-    });
+    function handleOnline() {
+        editor.triggerReconnect();
+    }
 </script>
 
-<!-- navigation bar -->
-<nav>
-    <button
-        onclick={() => {
-            goto(resolve("/app/(authenticated)/documents"));
-        }}>Back</button>
+<svelte:window on:offline={handleOffline} on:online={handleOnline} />
+<svelte:head>
+    <title>{data.document.title} - KittySync Editor</title>
+</svelte:head>
 
-    <h1>Document Editor</h1>
-    <div>
-        {#if connected}
-            <span>Connected</span>
-        {:else}
-            <span>Disconnected</span>
-        {/if}
+<!-- top bar -->
+<nav>
+    <div class="top-bar">
+        <div class="horizontal-flex">
+            <button
+                class="large-editor-button"
+                title="Return to Documents"
+                aria-label="Return to Documents"
+                onclick={() => {
+                    goto(resolve("/app/(authenticated)/documents"));
+                }}><Fa class="fa-2x" icon={faArrowLeft} /></button>
+            <h1>{data.document.title}</h1>
+        </div>
+        <!-- connection status box -->
+        <div class="connection-status">
+            <div>
+                {#if editor.connected}
+                    <h3>Status: Connected</h3>
+                {:else}
+                    <h3>Status: Disconnected</h3>
+                {/if}
+            </div>
+            <div>
+                <ul class="connected-users">
+                    <div class="vertical-flex">
+                        {#each editor.peers as user (user.clientId)}
+                            <li>{user.name}</li>
+                        {:else}
+                            <li>No users connected</li>
+                        {/each}
+                    </div>
+                </ul>
+            </div>
+        </div>
     </div>
-    <div>
-        <span>{connectedUsers.length} connected user{connectedUsers.length === 1 ? "" : "s"}</span>
-        <ul>
-            {#each connectedUsers as user (user.clientId)}
-                <li>{user.name}</li>
-            {/each}
-        </ul>
+    <div class="align-vertical-center-row wrap" style="border-top: 1px solid var(--text); padding: 10px 0 10px 0">
+        <button
+            class="editor-button"
+            title="Change Between Edit and View Mode"
+            aria-label="Toggle Edit Mode"
+            aria-pressed={editor.editable}
+            onclick={() => (editor.editable = !editor.editable)}
+            disabled={!editor.ready}>
+            <Fa icon={editor.editable ? faEye : faPen} />
+        </button>
+        {#if editor.editable}
+            <button
+                transition:slide={{ axis: "x" }}
+                class="editor-button"
+                title="Bold"
+                aria-label="Toggle Bold"
+                onclick={() => {
+                    editor.editor.chain().focus().toggleBold().run();
+                }}
+                disabled={!editor.ready}><Fa icon={faBold} /></button>
+            <button
+                transition:slide={{ axis: "x" }}
+                class="editor-button"
+                title="Italic"
+                aria-label="Toggle Italic"
+                onclick={() => {
+                    editor.editor.chain().focus().toggleItalic().run();
+                }}
+                disabled={!editor.ready}><Fa icon={faItalic} /></button>
+            <button
+                transition:slide={{ axis: "x" }}
+                class="editor-button"
+                title="Underline"
+                aria-label="Toggle Underline"
+                onclick={() => {
+                    editor.editor.chain().focus().toggleUnderline().run();
+                }}
+                disabled={!editor.ready}><Fa icon={faUnderline} /></button>
+            <button
+                transition:slide={{ axis: "x" }}
+                class="editor-button"
+                title="Strikethrough"
+                aria-label="Toggle Strikethrough"
+                onclick={() => {
+                    editor.editor.chain().focus().toggleStrike().run();
+                }}
+                disabled={!editor.ready}><Fa icon={faStrikethrough} /></button>
+            <button
+                transition:slide={{ axis: "x" }}
+                class="editor-button"
+                title="Ordered List"
+                aria-label="Toggle Ordered List"
+                onclick={() => {
+                    editor.editor.chain().focus().toggleOrderedList().run();
+                }}
+                disabled={!editor.ready}><Fa icon={faListOl} /></button>
+            <button
+                transition:slide={{ axis: "x" }}
+                class="editor-button"
+                title="Unordered List"
+                aria-label="Toggle Unordered List"
+                onclick={() => {
+                    editor.editor.chain().focus().toggleBulletList().run();
+                }}
+                disabled={!editor.ready}><Fa icon={faListUl} /></button>
+            <button
+                transition:slide={{ axis: "x" }}
+                class="editor-button"
+                title="Heading 1"
+                aria-label="Toggle Heading 1"
+                onclick={() => {
+                    editor.editor.chain().focus().toggleHeading({ level: 1 }).run();
+                }}
+                disabled={!editor.ready}><Fa icon={faHeading} />1</button>
+            <button
+                transition:slide={{ axis: "x" }}
+                class="editor-button"
+                title="Heading 2"
+                aria-label="Toggle Heading 2"
+                onclick={() => {
+                    editor.editor.chain().focus().toggleHeading({ level: 2 }).run();
+                }}
+                disabled={!editor.ready}><Fa icon={faHeading} />2</button>
+            <button
+                transition:slide={{ axis: "x" }}
+                class="editor-button"
+                title="Heading 3"
+                aria-label="Toggle Heading 3"
+                onclick={() => {
+                    editor.editor.chain().focus().toggleHeading({ level: 3 }).run();
+                }}
+                disabled={!editor.ready}><Fa icon={faHeading} />3</button>
+            <button
+                transition:slide={{ axis: "x" }}
+                class="editor-button"
+                title="Heading 4"
+                aria-label="Toggle Heading 4"
+                onclick={() => {
+                    editor.editor.chain().focus().toggleHeading({ level: 4 }).run();
+                }}
+                disabled={!editor.ready}><Fa icon={faHeading} />4</button>
+            <button
+                transition:slide={{ axis: "x" }}
+                class="editor-button"
+                title="Heading 5"
+                aria-label="Toggle Heading 5"
+                onclick={() => {
+                    editor.editor.chain().focus().toggleHeading({ level: 5 }).run();
+                }}
+                disabled={!editor.ready}><Fa icon={faHeading} />5</button>
+            {#if getFeatures().ai}
+                <AiFormatter
+                    documentId={data.document.id}
+                    getMarkdown={() => editor.editor.getMarkdown()}
+                    onFormatted={(markdown) => editor.editor.commands.setContent(markdown, { contentType: "markdown" })}
+                    disabled={!editor.ready || !editor.editable} />
+            {/if}
+        {/if}
+        {#if getFeatures().ai}
+            <button
+                class="editor-button"
+                title="Toggle Agent Chat"
+                aria-label="Toggle Agent Chat"
+                onclick={() => {
+                    chatVisible = !chatVisible;
+                }}
+                disabled={!editor.ready && !chatVisible}>
+                <Fa icon={faMessage} />
+            </button>
+        {/if}
     </div>
 </nav>
 
-{#if connectionError}
-    <p role="alert">{connectionError}</p>
+{#if editor.error}
+    <p role="alert">{editor.error}</p>
 {/if}
 
-<!-- button to toggle edit mode. text area contains file content, which can be edited. -->
-<button
-    onclick={() => {
-        inEditMode = !inEditMode;
-        editor?.setEditable(inEditMode);
-    }}
-    disabled={!connected || !documentLoaded}>Change View</button>
-
-<div style:display={inEditMode ? "block" : "none"}>
-    <div {@attach attachEditorElement} aria-hidden={!inEditMode} class="editorelement"></div>
+<!-- editor -->
+<div class="align-vertical-center-row" style:min-height="calc(100vh - {getNavbarHeight()}px)">
+    <div style="flex-grow: 1;"></div>
+    <!-- document editor container -->
+    <div class="align-vertical-center-col document">
+        <div
+            class="align-vertical-center-col"
+            style="max-width: 8.27in; 
+                width: 100%; ">
+            <!-- editor container -->
+            <div class="editor-container">
+                <div {@attach editor.attach(data.document.id)} class="view-element"></div>
+            </div>
+        </div>
+    </div>
+    <div style="flex-grow: 1;"></div>
+    {#if getFeatures().ai}
+        {#key data.document.id}
+            <ChatBox
+                bind:visible={chatVisible}
+                documentId={data.document.id}
+                getMarkdown={() => editor.editor.getMarkdown()} />
+        {/key}
+    {/if}
 </div>
 
-{#if !inEditMode}
-    <div><SvelteMarkdown source={markdownContent} /></div>
-{/if}
-
 <style>
-    .editorelement {
-        min-height: 300px;
-        border: 1px solid #0f0f0f;
-        padding: 10px;
-        color: white;
+    .editor-container {
+        margin: 10px;
+        max-width: 8.27in;
+        width: 100%;
+    }
+
+    .editor-button {
+        min-width: 35px;
+        min-height: 35px;
+        max-width: 35px;
+        max-height: 35px;
+        border: none;
+        font-size: 1em;
+        border-radius: 100%;
+        white-space: nowrap;
+        background-color: transparent;
+    }
+
+    .editor-button:hover {
+        background-color: var(--overlay0);
+    }
+
+    .large-editor-button {
+        width: 50px;
+        height: 50px;
+        min-height: 50px;
+        min-width: 50px;
+        font-size: 2em;
+        border-radius: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding-bottom: 5px;
+        border: none;
+        background-color: transparent;
+    }
+
+    .large-editor-button:hover {
+        background-color: var(--overlay0);
+    }
+
+    .view-element {
+        height: fit-content;
+        min-height: 80vh;
+        margin: 0 40px 0 40px;
+        border: 1px solid var(--text);
+        background-color: var(--base);
         border-radius: 5px;
-        background-color: #343434;
+    }
+
+    @media (max-width: 600px) {
+        .view-element {
+            margin: 0 10px 0 10px;
+        }
+    }
+
+    .connection-status {
+        margin: 10px;
+    }
+
+    .connected-users {
+        display: flex;
+        align-items: right;
+        justify-content: right;
+    }
+
+    .top-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+    }
+
+    .document {
+        min-width: min(400px, 90vw);
+        width: calc(100% - 20px);
+        padding-top: 10px;
     }
 
     /* Give a remote user a caret */
@@ -208,14 +330,17 @@
         word-break: normal;
     }
 
-    :global(.editorelement > .ProseMirror) {
-        min-height: 300px;
+    :global(.ProseMirror) {
+        outline: none !important;
+        height: fit-content;
+        min-height: 80vh;
+        padding: 30px;
     }
 
     /* Render the username above the caret */
     :global(.collaboration-carets__label) {
         border-radius: 3px 3px 3px 0;
-        color: #0d0d0d;
+        color: var(--mantle);
         font-size: 12px;
         font-style: normal;
         font-weight: 600;

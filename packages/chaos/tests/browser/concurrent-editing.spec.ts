@@ -27,11 +27,11 @@ async function openEditor(page: Page, documentId: string): Promise<void> {
     }
 
     await page.goto(`/app/documents/${documentId}`);
-    const editButton = page.getByRole("button", { name: "Change View" });
+    const editButton = page.getByTitle("Change Between Edit and View Mode");
     await expect(editButton).toBeEnabled();
     await expect(page.locator("nav")).toContainText("Connected");
     await editButton.click();
-    await expect(page.locator(".editorelement [contenteditable='true']")).toBeVisible();
+    await expect(page.locator(".view-element [contenteditable='true']")).toBeVisible();
 }
 
 async function readEditorText(editor: Locator): Promise<string> {
@@ -70,14 +70,16 @@ test("two browser clients converge through latency and offline edits", async ({ 
         }
 
         const pages = await Promise.all(contexts.map(({ context }) => context.newPage()));
-        let offlineRoute: WebSocketRoute | undefined;
+        let _offlineRoute: WebSocketRoute | undefined;
+        let offlineServer: WebSocketRoute | undefined;
         for (const [index, page] of pages.entries()) {
             const client = contexts[index];
             if (client === undefined) throw new Error(`Missing browser context for page ${index}`);
             const random = createRandomSource(seed + client.seedOffset);
             await page.routeWebSocket("**/api/collaboration", (webSocket) => {
-                if (index === 0) offlineRoute = webSocket;
+                if (index === 0) _offlineRoute = webSocket;
                 const server = webSocket.connectToServer();
+                if (index === 0) offlineServer = server;
                 let closed = false;
                 const pendingSends = new Set<ReturnType<typeof setTimeout>>();
                 const closePeer = (peer: WebSocketRoute) => (code: number | undefined, reason: string | undefined) => {
@@ -110,7 +112,7 @@ test("two browser clients converge through latency and offline edits", async ({ 
         }
 
         await Promise.all(pages.map((page) => openEditor(page, documentId)));
-        const editors = pages.map((page) => page.locator(".editorelement [contenteditable='true']"));
+        const editors = pages.map((page) => page.locator(".view-element [contenteditable='true']"));
         const [firstEditor, secondEditor] = editors;
         if (firstEditor === undefined || secondEditor === undefined) {
             throw new Error("Expected two browser editors");
@@ -133,9 +135,11 @@ test("two browser clients converge through latency and offline edits", async ({ 
             })
             .toMatchObject({ converged: true, hasAlpha: true, hasBeta: true });
 
+        // Close the server-side connection to force disconnection before going offline
+        if (offlineServer === undefined) throw new Error("First browser WebSocket server was not created");
+        await offlineServer.close({ code: 1000, reason: "simulated offline edit" });
+        // Now go offline to prevent reconnection and trigger the offline event
         await firstContext.setOffline(true);
-        if (offlineRoute === undefined) throw new Error("First browser WebSocket route was not created");
-        await offlineRoute.close({ code: 1001, reason: "simulated offline edit" });
         await expect(pages[0].locator("nav")).toContainText("Disconnected");
         await Promise.all([
             firstEditor.press("End").then(() => firstEditor.pressSequentially(" offline-only")),
