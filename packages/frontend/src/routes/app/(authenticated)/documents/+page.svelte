@@ -3,6 +3,7 @@
     import { getUserCount } from "../+layout.svelte";
     import { invalidate } from "$app/navigation";
     import { resolve } from "$app/paths";
+    import ThemePicker from "#lib/ThemePicker.svelte";
     import Fa from "svelte-fa";
 
     let props = $props();
@@ -56,6 +57,7 @@
                 <p>Online users: {getUserCount() === -1 ? "???" : getUserCount()}</p>
             </div>
         </div>
+        <ThemePicker />
     </div>
 </nav>
 
