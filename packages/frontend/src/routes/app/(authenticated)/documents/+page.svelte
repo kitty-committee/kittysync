@@ -134,6 +134,8 @@
         border-style: solid;
         border-color: var(--text);
         width: 500px;
+        max-width: 100%;
+        box-sizing: border-box;
     }
 
     .button {
