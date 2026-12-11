@@ -5,8 +5,8 @@
 </script>
 
 {#snippet actions()}
-    <a class="login-link" href={resolve("/app/login")}>Log in</a>
-    <a class="signup-link primary-action" href={resolve("/app/signup")}>Sign up</a>
+    <a class="login-link" href={resolve("/app/(unauthenticated)/login")}>Log in</a>
+    <a class="signup-link primary-action" href={resolve("/app/(unauthenticated)/signup")}>Sign up</a>
 {/snippet}
 
 <svelte:head>
@@ -27,7 +27,7 @@
                 Write in real time, see who’s present, and add polls and voting right inside your documents. Use
                 rich-text formatting and AI-assisted formatting to shape your work as you go.
             </p>
-            <a class="signup-link primary-cta" href={resolve("/app/signup")}> Create your account </a>
+            <a class="signup-link primary-cta" href={resolve("/app/(unauthenticated)/signup")}> Create your account </a>
         </div>
 
         <figure class="product-preview">

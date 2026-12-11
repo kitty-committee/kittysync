@@ -5,7 +5,7 @@
 </script>
 
 {#snippet actions()}
-    <a href={resolve("/app")}>Home</a>
+    <a href={resolve("/")}>Home</a>
 {/snippet}
 
 <SiteHeader title="Signup" {actions} />
