@@ -15,7 +15,7 @@ export async function fetchApi(
     const options = typeof fetchOrUrl === "string" ? (urlOrInit as RequestInit | undefined) : init;
     const api = await fetch(`/api/${url}`, { credentials: "include", ...options });
     if (api.status === 401) {
-        if (typeof fetchOrUrl === "function") redirect(302, resolve("/app/login"));
+        if (typeof fetchOrUrl === "function") redirect(302, resolve("/app/(unauthenticated)/login"));
         else loginRedirect(window.location.pathname);
     }
 
@@ -24,5 +24,5 @@ export async function fetchApi(
 
 export async function loginRedirect(url: string) {
     if (sessionStorage.getItem("return-page") === null) sessionStorage.setItem("return-page", url);
-    await goto(resolve("/app/login"));
+    await goto(resolve("/app/(unauthenticated)/login"));
 }

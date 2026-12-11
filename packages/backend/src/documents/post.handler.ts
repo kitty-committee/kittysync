@@ -13,7 +13,6 @@ import "dotenv/config";
 export async function insertDocument(db: DatabaseClient, title: string, authorId: string) {
     try {
         const document = await db.insert(documentsTable).values({ title, authorId }).returning();
-        console.log("Document inserted successfully");
         return document;
     } catch (error) {
         console.error("Error inserting document:", error);

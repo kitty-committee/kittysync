@@ -66,7 +66,6 @@ function awarenessSnapshot(client: Client): string {
         const parsed = awarenessStateSchema.parse(state);
         return {
             clientId,
-            color: parsed.user.color,
             name: parsed.user.name,
             userId: parsed.user.id,
         };

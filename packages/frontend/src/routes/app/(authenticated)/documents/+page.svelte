@@ -1,13 +1,17 @@
 <script lang="ts">
     import { faFile } from "@fortawesome/free-solid-svg-icons";
+    import PrimaryButton from "#lib/PrimaryButton.svelte";
+    import { goto, refreshAll } from "$app/navigation";
+    import ThemePicker from "#lib/ThemePicker.svelte";
     import { getUserCount } from "../+layout.svelte";
-    import { invalidate } from "$app/navigation";
+    import SiteHeader from "#lib/SiteHeader.svelte";
     import { resolve } from "$app/paths";
     import Fa from "svelte-fa";
 
     let props = $props();
     let data = $derived(props.data);
     let error = $state<string | null>(null);
+    let logoutError = $state<string | null>(null);
 
     /**
         Create a new document.
@@ -33,7 +37,7 @@
 
             if (response.ok) {
                 // Document created successfully, reload the page to show the new document
-                await invalidate("/api/documents");
+                await goto(resolve("/app/(authenticated)/documents/[id]", { id: (await response.json()).id }));
             } else {
                 console.error("Failed to create document");
                 error = "Failed to create document";
@@ -43,23 +47,48 @@
             error = "Error creating document" + String(err);
         }
     }
+
+    async function logout() {
+        logoutError = null;
+        try {
+            const response = await fetch("/api/auth/session", { method: "DELETE", credentials: "include" });
+            if (!response.ok) {
+                console.error("Failed to log out");
+                logoutError = "Failed to log out";
+                return;
+            }
+
+            await refreshAll();
+            await goto(resolve("/app/(unauthenticated)/login"));
+        } catch (err) {
+            console.error("Error logging out:", err);
+            logoutError = "Error logging out: " + String(err);
+        }
+    }
 </script>
 
-<nav>
-    <div class="top-bar">
-        <div class="vertical-flex" style="padding: 10px auto 10px auto;">
-            <div class="horizontal-flex">
-                <h1>Documents</h1>
-            </div>
-            <div class="horizontal-flex link-bar">
-                <a href={resolve("/app")}>Home</a>
-                <p>Online users: {getUserCount() === -1 ? "???" : getUserCount()}</p>
-            </div>
-        </div>
+<svelte:head>
+    <title>Documents - KittySync</title>
+</svelte:head>
+
+{#snippet actions()}
+    <div class="document-header-actions">
+        <p>Online users: {getUserCount() === -1 ? "???" : getUserCount()}</p>
+        <ThemePicker />
     </div>
-</nav>
+{/snippet}
+
+<SiteHeader title="Documents" {actions} />
 
 <main class="main-content">
+    <div class="logout-actions">
+        <h3>Welcome {props.data.user.name}</h3>
+        <PrimaryButton type="button" onclick={logout}>Log out</PrimaryButton>
+        {#if logoutError}
+            <p class="logout-error">{logoutError}</p>
+        {/if}
+    </div>
+
     <div class="card">
         <h2 class="card-title">Create New Document</h2>
         <form class="create-form" method="POST" onsubmit={createDocument}>
@@ -96,19 +125,15 @@
 </main>
 
 <style>
-    .top-bar {
+    .document-header-actions {
         display: flex;
         align-items: center;
-        justify-content: space-between;
-        padding: 10px 0px 0px 10px;
+        gap: 1rem;
+        flex-wrap: wrap;
     }
 
-    .link-bar {
-        padding: 10px 5px 10px 5px;
-    }
-
-    .horizontal-flex {
-        gap: 20px;
+    .document-header-actions p {
+        margin: 0;
     }
 
     .main-content {
@@ -119,6 +144,18 @@
         margin: 32px auto;
         padding: 0 16px;
         width: 100%;
+    }
+
+    .logout-actions {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+    }
+
+    .logout-error {
+        margin: 0;
+        color: var(--red);
     }
 
     .card {

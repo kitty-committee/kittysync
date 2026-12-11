@@ -1,3 +1,5 @@
+import { pollBlockNode, pollNodeSchema } from "./poll-extensions.ts";
+
 export * from "./errors.ts";
 export * from "./poll-extensions.ts";
 
@@ -16,10 +18,12 @@ export const awarenessEditorStateSchema = z.object({
 
 export const awarenessStateSchema = z.object({
     cursor: z.any().optional(), // handled by tiptap
+    formatting: z.boolean().optional(),
     user: userDbSchema,
 });
 
 export const editorExtensions: Extensions = [StarterKit.configure({ undoRedo: false }), Markdown];
+export const documentTextExtensions: Extensions = [...editorExtensions, pollNodeSchema, pollBlockNode];
 
 export interface DocumentDb {
     id: string;

@@ -19,6 +19,7 @@ vi.mock("$app/forms", () => ({
 
 vi.mock("$app/navigation", () => ({
     goto: vi.fn(),
+    refreshAll: vi.fn(),
 }));
 
 vi.mock("$app/paths", () => ({
@@ -51,7 +52,7 @@ async function renderLoginPage(returnPage?: string) {
 
     vi.resetModules();
 
-    const { default: login } = await import("../login/Login.svelte");
+    const { default: login } = await import("./login/Login.svelte");
     const api = await import("#lib");
     const navigation = await import("$app/navigation");
     const paths = await import("$app/paths");

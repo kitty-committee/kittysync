@@ -1,13 +1,13 @@
 <script lang="ts">
     import { userCredentialsSchema } from "@kittysync/common";
     import PrimaryButton from "#lib/PrimaryButton.svelte";
+    import { goto, refreshAll } from "$app/navigation";
     import ZodIssues from "#lib/ZodIssues.svelte";
     import { match, resolve } from "$app/paths";
     import { enhance } from "$app/forms";
     import Card from "#lib/Card.svelte";
     import { fetchApi } from "#lib";
 
-    import { goto } from "$app/navigation";
     import * as zod from "zod";
 
     let issues: zod.z.core.$ZodIssue[] = $state([]);
@@ -24,7 +24,7 @@
         <p class="subtitle">Please enter your details below to login</p>
 
         <p class="link-text">
-            Did you mean to sign-up instead? Click <a href={resolve("/app/signup")}>here!</a>
+            Did you mean to sign-up instead? Click <a href={resolve("/app/(unauthenticated)/signup")}>here!</a>
         </p>
 
         <form
@@ -53,6 +53,7 @@
                 } else if (!response.ok) {
                     issues = await response.json();
                 } else {
+                    await refreshAll();
                     const returnPage = sessionStorage.getItem("return-page");
                     if (returnPage === null) await goto(resolve("/app/(authenticated)/documents"));
                     else {

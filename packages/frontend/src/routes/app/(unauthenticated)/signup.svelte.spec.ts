@@ -32,7 +32,7 @@ vi.mock("#lib", () => ({
 async function renderSignupPage() {
     vi.resetModules();
 
-    const { default: signup } = await import("../signup/Signup.svelte");
+    const { default: signup } = await import("./signup/Signup.svelte");
     const api = await import("#lib");
     const navigation = await import("$app/navigation");
     const fetchApi = vi.mocked(api.fetchApi);
@@ -71,7 +71,7 @@ describe("signup form", () => {
                 },
                 body: JSON.stringify({ name: "kitten", password: "cat-password" }),
             });
-            expect(goto).toHaveBeenCalledWith("/app/login");
+            expect(goto).toHaveBeenCalledWith("/app/(unauthenticated)/login");
         });
         await expect.element(page.getByRole("listitem")).not.toBeInTheDocument();
     });

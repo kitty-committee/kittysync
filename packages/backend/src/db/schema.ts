@@ -1,10 +1,9 @@
-import { pgTable, uuid, varchar, bytea, char, text, foreignKey, primaryKey } from "drizzle-orm/pg-core";
+import { pgTable, uuid, varchar, bytea, text, foreignKey, primaryKey } from "drizzle-orm/pg-core";
 
 export const usersTable = pgTable("users", {
     id: uuid().primaryKey().notNull().defaultRandom(),
     name: varchar({ length: 255 }).notNull().unique(),
     password: varchar({ length: 60 }).notNull(),
-    color: char({ length: 7 }).notNull(),
 });
 
 /**

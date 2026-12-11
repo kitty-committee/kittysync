@@ -195,7 +195,6 @@ const documentData = {
     user: {
         id: "00000000-0000-4000-8000-000000000001",
         name: "test-user",
-        color: "#123456",
     },
 };
 
@@ -229,6 +228,7 @@ describe("document page", () => {
 
     afterEach(() => {
         vi.clearAllMocks();
+        vi.restoreAllMocks();
     });
 
     it("enables editing only after the collaboration provider connects and syncs", async () => {
@@ -249,6 +249,26 @@ describe("document page", () => {
         await expect.element(changeViewButton).toBeEnabled();
         expect(mocks.editors).toHaveLength(1);
         expect(getEditor().options.editable).toBe(false);
+    });
+
+    it("reloads persisted polls after each collaboration sync, including reconnect races", async () => {
+        const fetchSpy = vi.spyOn(window, "fetch").mockImplementation(async () => new Response("[]", { status: 200 }));
+        const { provider } = await renderDocumentPage();
+
+        provider.options.onStatus({ status: "connected" });
+        provider.options.onSynced();
+        await vi.waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(1));
+
+        // A reconnect status can arrive before the document has completed its next sync.
+        provider.options.onStatus({ status: "disconnected" });
+        provider.options.onStatus({ status: "connected" });
+        expect(fetchSpy).toHaveBeenCalledTimes(1);
+
+        provider.options.onSynced();
+        await vi.waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(2));
+        expect(fetchSpy).toHaveBeenLastCalledWith("/api/documents/notes.md/polls?limit=100&offset=0", {
+            credentials: "include",
+        });
     });
 
     it("shows a specific alert when authentication fails because the document was not found", async () => {
