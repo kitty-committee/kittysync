@@ -1,7 +1,7 @@
 import { generateText, type JSONContent } from "@tiptap/core";
 import { TiptapTransformer } from "@hocuspocus/transformer";
 import type { FastifyReply, FastifyRequest } from "fastify";
-import { editorExtensions } from "@kittysync/common";
+import { documentTextExtensions } from "@kittysync/common";
 import { createHash } from "node:crypto";
 import * as Y from "yjs";
 
@@ -26,7 +26,7 @@ export async function authenticationHook(request: FastifyRequest, reply: Fastify
 
 export function extractText(doc: Y.Doc): string {
     const json = TiptapTransformer.fromYdoc(doc, "content") as JSONContent;
-    return generateText(json, editorExtensions, { blockSeparator: "\n\n" });
+    return generateText(json, documentTextExtensions, { blockSeparator: "\n\n" });
 }
 
 export const hashContent = (text: string) => createHash("sha256").update(text).digest("hex");

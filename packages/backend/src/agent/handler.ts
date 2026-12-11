@@ -1,5 +1,5 @@
-import { editorExtensions, pollBlockNode, pollNodeSchema, type AwarenessState } from "@kittysync/common";
 import { generateText as generateTiptapText, type JSONContent } from "@tiptap/core";
+import { documentTextExtensions, type AwarenessState } from "@kittysync/common";
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { TiptapTransformer } from "@hocuspocus/transformer";
 import { getDocuments } from "../documents/get.handler.ts";
@@ -15,7 +15,7 @@ import * as Y from "yjs";
 
 const QUEUE_NAME = "ai";
 
-export const agentEditorExtensions = [...editorExtensions, pollNodeSchema, pollBlockNode];
+export const agentEditorExtensions = documentTextExtensions;
 
 const LINKER_SYSTEM_PROMPT = `You are a workspace linker. You turn mentions of things that exist elsewhere in the
 workspace into links, so readers can jump straight to related documents.

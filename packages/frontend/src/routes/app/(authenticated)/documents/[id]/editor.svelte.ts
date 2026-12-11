@@ -320,8 +320,6 @@ export class KittySyncEditor {
     };
 
     private createProvider = (document: string, ydoc: Y.Doc): HocuspocusProvider => {
-        let initialSyncComplete = false;
-
         const loadPolls = () => {
             void this.refreshDocumentPolls(document).catch((error: unknown) => {
                 console.error("Failed to load document poll results:", error);
@@ -332,21 +330,10 @@ export class KittySyncEditor {
             document: ydoc,
             name: document,
             url: "/api/collaboration",
-            onStatus: (event) => {
-                const wasConnected = this.connected;
-                this.onstatus(event);
-
-                if (!wasConnected && this.loaded && event.status === "connected") {
-                    loadPolls();
-                }
-            },
+            onStatus: this.onstatus,
             onSynced: () => {
                 this.onsynced();
-
-                if (!initialSyncComplete) {
-                    initialSyncComplete = true;
-                    loadPolls();
-                }
+                loadPolls();
             },
             onAuthenticationFailed: this.onfail,
             onDisconnect: this.ondisconnect,
