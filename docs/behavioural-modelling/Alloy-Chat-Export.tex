@@ -1,0 +1,291 @@
+\subsection{Forcing every Client to belong to a Node}
+
+\textbf{Question.} Given
+\begin{lstlisting}
+sig Client {}
+sig Node { clients : set Client }
+\end{lstlisting}
+how can we ensure a \texttt{Client} cannot exist on its own?
+
+\textbf{Answer.} Add a fact saying every client appears in some node's \texttt{clients} set:
+\begin{lstlisting}
+fact ClientsBelongToNode {
+   all c : Client | some n : Node | c in n.clients
+}
+\end{lstlisting}
+Equivalent forms are \lstinline|fact { Client in Node.clients }| and \lstinline!fact { all c : Client | some clients.c }!. The join \lstinline|clients.c| is the set of nodes whose \texttt{clients} field contains \texttt{c}. Use \texttt{one} instead of \texttt{some} for ``exactly one owner'', or invert the modelling with \lstinline|sig Client { node : one Node }|. A signature fact also works:
+\begin{lstlisting}
+sig Client {} {
+   some n : Node | this in n.clients
+}
+\end{lstlisting}
+
+A follow-up asked why lone clients still seemed to appear with the ``exactly one'' fact. The fact is correct; the cause is usually the visualiser (the relation shown as an attribute rather than an arc), a stale instance, or an unsaved file. The Evaluator expression \lstinline|Client in Node.clients| should return \texttt{true}, and an assertion can confirm it:
+\begin{lstlisting}
+assert NoLoneClient { all c : Client | some clients.c }
+check NoLoneClient for 5
+\end{lstlisting}
+
+\subsection{Running a command with exactly four documents}
+
+The syntax \lstinline|run example {} for exactly 4 Document| was reported as incorrect. Two valid forms are:
+\begin{lstlisting}
+example: run {} for exactly 4 Document, exactly 2 Node, exactly 2 Database, exactly 3 Client
+
+pred example {}
+run example for exactly 4 Document
+\end{lstlisting}
+Other signatures default to a scope of 3, so they should be given explicitly. Because every \texttt{Node} has exactly one \texttt{Database} and every \texttt{Database} belongs to exactly one \texttt{Node}, the two scopes must be equal.
+
+\subsection{Finding a client's node, and primed expressions}
+
+The node of a client \texttt{c} is \lstinline|clients.c|, and its database is \lstinline|(clients.c).db|:
+\begin{lstlisting}
+fun nodeOf [c : Client] : Node { clients.c }
+
+pred createDocument [c : Client, d : Document] {
+    let database = (clients.c).db |
+        d not in database.records and
+        records' = records + database -> d
+}
+\end{lstlisting}
+This requires \lstinline|var records : set Document|. A question about \lstinline|(db.records)' = (db.records) + d| failing was answered as follows: \texttt{db} is a field (type \texttt{Node -> Database}), so \lstinline|db.records| has arity two while \texttt{d} has arity one. Binding a single atom with \texttt{let} under a different name avoids both the arity mismatch and the shadowing.
+
+\subsection{Integer fields}
+
+A signature can have an integer field (\lstinline|load : one Int|, or \lstinline|var size : one Int|). Notes:
+\begin{itemize}[nosep]
+	\item The default bitwidth is 4 (range $-8$ to $7$); change it with e.g.\ \lstinline|for 4 Document, 6 Int|.
+	\item Arithmetic uses \texttt{plus}, \texttt{minus}, \texttt{mul}, \texttt{div}, \texttt{rem}; \texttt{+} is set union.
+	\item Comparisons are \texttt{<}, \texttt{>}, \texttt{=<}, \texttt{>=}, \texttt{=}.
+	\item \lstinline|#s| counts the elements of a set.
+\end{itemize}
+
+\subsection{Can Alloy create new atoms?}
+
+No: the atoms are fixed per instance, so ``creation'' is modelled as an atom entering a \texttt{var} relation. The model under discussion was
+\begin{lstlisting}
+sig Client {}
+sig Document { var version : one Int }
+sig Database { var records : set Document }
+sig Node { var clients : set Client, db : one Database }
+one sig Redis { nodes : set Node }
+\end{lstlisting}
+and \texttt{new\_document} never fired for these reasons:
+\begin{enumerate}[nosep]
+	\item The fact ``all documents are in all databases'' held in the initial state, so the guard \lstinline|d not in db.records| was always false.
+	\item In \texttt{transitions}, the \texttt{or}s were swallowed by the first quantifier body; each case needs parentheses, and \texttt{some} should replace \texttt{one}.
+	\item Frame conditions were missing for \texttt{version} and \texttt{records}.
+\end{enumerate}
+The corrected action:
+\begin{lstlisting}
+pred new_document[n : Node, d : Document] {
+    let database = n.db {
+        d not in database.records
+        records' = records + database -> d
+    }
+    version' = version ++ d -> 0
+    clients' = clients
+}
+\end{lstlisting}
+Syntax explained: the prime denotes the next state; \texttt{->} builds a tuple (and binds tighter than \texttt{+}); \texttt{++} is relational override; unconstrained \texttt{var} fields may change arbitrarily, so every action needs frame conditions.
+
+A later version of the \texttt{run} was unsatisfiable because \lstinline!all d : Document | one database : Database | d in database.records! lacked a temporal operator and so had to hold in state~0 where \texttt{no records} held. Wrapping it in \texttt{eventually (...)} fixes this.
+
+\subsection{Modelling eventual consistency through Redis}
+
+The goal: clients edit documents at a node; the node updates its own database and propagates the update through a single Redis intermediary to the other nodes. The suggested design is local effect plus propagation through a queue of in-flight updates, with last-writer-wins merging by version.
+
+\begin{lstlisting}
+sig Client {}
+sig Document {}
+sig Update { doc : one Document, ver : one Int }
+sig Database { var state : Document -> lone Int }
+sig Node { clients : set Client, db : one Database }
+
+one sig Redis {
+    nodes : set Node,
+    var queue  : Node -> Update,   // updates in flight to each node
+    var issued : set Update        // updates already published
+}
+
+fact { all c : Client | one n : Node | c in n.clients }
+fact { all d : Database | one n : Node | d in n.db }
+fact { all n : Node | n in Redis.nodes }
+fact { all u : Update | u.ver >= 0 }
+
+fact init { no state  no Redis.queue  no Redis.issued }
+
+pred newer [d : Database, u : Update] {
+    no d.state[u.doc] or u.ver > d.state[u.doc]
+}
+
+fun applied [d : Database, u : Update] : Database -> Document -> Int {
+    (state - d -> u.doc -> Int) + d -> u.doc -> u.ver
+}
+
+pred edit [c : Client, u : Update] {
+    let n = clients.c {
+        u not in Redis.issued
+        newer[n.db, u]
+        state' = applied[n.db, u]
+        Redis.issued' = Redis.issued + u
+        Redis.queue' = Redis.queue + (Redis.nodes - n) -> u
+    }
+}
+
+pred deliver [n : Node, u : Update] {
+    u in n.(Redis.queue)
+    newer[n.db, u]
+    state' = applied[n.db, u]
+    Redis.queue' = Redis.queue - n -> u
+    Redis.issued' = Redis.issued
+}
+
+pred deliverDiscard [n : Node, u : Update] {
+    u in n.(Redis.queue)
+    not newer[n.db, u]
+    state' = state
+    Redis.queue' = Redis.queue - n -> u
+    Redis.issued' = Redis.issued
+}
+
+pred stutter {
+    state' = state
+    Redis.queue' = Redis.queue
+    Redis.issued' = Redis.issued
+}
+
+fact transitions {
+    always (
+        (some c : Client, u : Update | edit[c, u]) or
+        (some n : Node, u : Update | deliver[n, u] or deliverDiscard[n, u]) or
+        stutter
+    )
+}
+
+fact deliveryFairness {
+    all n : Node, u : Update |
+        always (u in n.(Redis.queue) implies eventually u not in n.(Redis.queue))
+}
+
+pred consistent { all disj a, b : Database | a.state = b.state }
+
+assert eventuallyConsistent { eventually always consistent }
+check eventuallyConsistent for 2 Node, 2 Client, 2 Database, 2 Document, 4 Update, 4 Int
+
+assert emptyConsistency { always (no Redis.queue implies consistent) }
+check emptyConsistency for 2 Node, 2 Client, 2 Database, 2 Document, 4 Update, 4 Int
+
+run { eventually not consistent } for 2 Node, 2 Client, 2 Database, 2 Document, 4 Update, 4 Int
+\end{lstlisting}
+
+\subsubsection*{Points discussed}
+\begin{itemize}
+	\item \texttt{queue} is a single relation of type \lstinline|Node -> Update|; a pair \texttt{(n,u)} means \texttt{u} has been published but not yet delivered to \texttt{n}. The expression \lstinline|n.(Redis.queue)| gives the updates waiting for \texttt{n} (the parentheses matter because \texttt{.} associates to the left); \lstinline|Redis.queue.u| gives the nodes still waiting for \texttt{u}.
+	\item A function returning only \lstinline|d -> u.doc -> u.ver| is a delta, not the next-state relation. Use \lstinline|(state - d -> u.doc -> Int) + delta|, or \lstinline|state ++ d -> (d.state ++ u.doc -> u.ver)|.
+	\item A \texttt{deliver} that requires \texttt{newer} can never consume a stale message. Together with the fairness fact this silently removes exactly the out-of-order interleavings of interest, hence the separate \texttt{deliverDiscard}.
+	\item When \texttt{eventuallyConsistent} produced a counterexample, the causes were: fairness written as an \texttt{assert} instead of a \texttt{fact} (so infinite stuttering was permitted), and a typo \lstinline|Redis.issued' = Redis.issued' + u| that should read \lstinline|Redis.issued + u|.
+	\item Long run times are normal for temporal checks. Remedies: smaller scopes (e.g.\ \texttt{3 Int}), a bounded number of steps (\lstinline|but 1..6 steps|), a faster SAT solver, or weaker quantified fairness.
+\end{itemize}
+
+\subsection{Monotonicity and convergence checks}
+
+\begin{lstlisting}
+assert monotonic {
+    always all d : Database, doc : Document |
+        some d.state[doc] implies
+            (some (d.state[doc])' and (d.state[doc])' >= d.state[doc])
+}
+check monotonic for 3 but 2 Node, 2 Client, 2 Database, 1 Document, 3 Update, 3 Int, 1..8 steps
+
+pred inFlightTogether [c1 : Client, u1 : Update, c2 : Client, u2 : Update] {
+    u1.doc = u2.doc
+    u1.ver = u2.ver
+    clients.c1 != clients.c2
+    eventually (
+        edit[c1, u1] and
+        after ((some Redis.queue.u1) until edit[c2, u2])
+    )
+}
+
+run {
+    some disj c1, c2 : Client, disj u1, u2 : Update |
+        inFlightTogether[c1, u1, c2, u2]
+} for 3 but 2 Node, 2 Client, 2 Database, 1 Document, 3 Update, 3 Int, 1..8 steps
+
+assert convergence {
+    all disj c1, c2 : Client, disj u1, u2 : Update |
+        inFlightTogether[c1, u1, c2, u2] implies
+            eventually always (
+                consistent and (all d : Database | d.state[u1.doc] >= u1.ver)
+            )
+}
+check convergence for 3 but 2 Node, 2 Client, 2 Database, 1 Document, 3 Update, 3 Int, 1..8 steps
+\end{lstlisting}
+
+\textbf{Reading the predicate.} Two distinct \texttt{Update} atoms share a document and version (distinct because \texttt{issued} stops one atom being published twice) and originate at different nodes. \texttt{eventually} picks a step, \texttt{edit[c1,u1]} happens there, \texttt{after} moves to the next state, and \lstinline|p until q| says \texttt{u1} stays in flight until the second edit occurs.
+
+\textbf{Interpreting results.} For a \texttt{check}, UNSAT means no counterexample exists within the scope (good); for a \texttt{run}, SAT means an instance exists (good). A \texttt{check} can pass vacuously if its scenario is unreachable, so the \texttt{inFlightTogether} \texttt{run} must itself be SAT. A \texttt{run} of \texttt{eventually not consistent} being SAT does not contradict \lstinline|eventually always consistent| holding: replicas may diverge transiently and then converge for good. UNSAT results are bounded evidence, not a proof for all sizes.
+
+\subsection{Branching on subsignatures and integers}
+
+\textbf{JWT types.} Given \lstinline|abstract sig JWT {}| with subsignatures \texttt{InvalidJWT} and \texttt{ValidJWT}, test membership with \texttt{in}:
+\begin{lstlisting}
+pred act [c : Client] {
+    c.token in ValidJWT implies {
+        // valid-token behaviour
+    } else {
+        // invalid-token behaviour
+    }
+}
+\end{lstlisting}
+Do not use \texttt{=} against a signature; that compares with the whole set. If tokens can change over time, a \texttt{var} set such as \lstinline|var valid : set JWT| is simpler, since an atom cannot change subsignature.
+
+\textbf{Integer branching.} Comparisons on a \lstinline|one Int| field are ordinary conditions, usable with chained \lstinline|implies ... else| or with several guarded predicates joined by \texttt{or}. Guards are evaluated in the current state, each branch needs its own frame conditions, and branches should be exhaustive and preferably disjoint.
+
+\subsection{Client connection model: why valid clients end up refused}
+
+The model:
+\begin{lstlisting}
+abstract sig JWT {}
+sig InvalidJWT extends JWT {}
+sig ValidJWT extends JWT {}
+
+sig Client {
+    token : one JWT,
+    messages : set Message,
+    var connectionAttempts: one Int
+}
+
+sig Node {
+    var clients: set Client,
+    var connecting: set Client,
+    var refused: set Client
+}
+\end{lstlisting}
+(with actions \texttt{startConnecting}, \texttt{connectionAttempt}, \texttt{connectionSuccess}, \texttt{connectionFailed}, \texttt{stopConnecting}, \texttt{disconnect}, and the check \texttt{validTokensWillEventuallyConnect}) produced a counterexample where valid-token clients were refused. The diagnosis:
+
+\begin{enumerate}
+	\item \textbf{Under-constrained initial state.} Only \lstinline|no clients| was stated, so \texttt{refused}, \texttt{connecting} and \texttt{connectionAttempts} were arbitrary at state~0. Fix:
+	      \begin{lstlisting}
+fact init {
+    no clients
+    no connecting
+    no refused
+    all c : Client | c.connectionAttempts = 0
+}
+\end{lstlisting}
+	\item \textbf{Frame conditions covering a single node or client.} For example \lstinline|n.connecting' = n.connecting + c| leaves other nodes' sets free to change. Constrain whole relations instead:
+	      \begin{lstlisting}
+connecting' = connecting + n -> c
+clients' = clients + n -> c
+refused' = refused + n -> c
+connectionAttempts' = connectionAttempts ++ c -> 0
+\end{lstlisting}
+	\item \textbf{Addition bug.} \lstinline|c.connectionAttempts' = c.connectionAttempts + 1| uses set union; use
+	      \begin{lstlisting}
+connectionAttempts' = connectionAttempts ++ c -> plus[c.connectionAttempts, 1]
+\end{lstlisting}
+	\item \textbf{Smaller issues.} Use \texttt{some} rather than \texttt{one} in \texttt{transitions}; restrict the second fairness fact to clients that are neither connecting, connected nor refused; give the \texttt{check} an explicit scope.
+\end{enumerate}
