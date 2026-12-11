@@ -38,7 +38,7 @@ export function createHocuspocus(app: FastifyInstance): Hocuspocus<{ user: UserD
     return new Hocuspocus<{ user: UserDb }>({
         extensions: [
             new Logger(),
-            new HocusRedis(app.redis.duplicate()),
+            new HocusRedis({ redis: app.redis.duplicate() }),
             new Database({
                 fetch: (payload: fetchPayload<{ user: UserDb }>) => dbFetch(app.db, payload),
                 store: (payload: storePayload<{ user: UserDb }>) => dbStore(app.db, payload),

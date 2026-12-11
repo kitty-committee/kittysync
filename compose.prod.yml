@@ -1,0 +1,87 @@
+services:
+    # Configure these public hostnames on this remotely managed tunnel:
+    # kittysync.kittycommittee.xyz -> http://haproxy:80
+    # a.kittysync.kittycommittee.xyz -> http://node-one:3000
+    # b.kittysync.kittycommittee.xyz -> http://node-two:3000
+    cloudflared:
+        image: cloudflare/cloudflared:latest
+        restart: unless-stopped
+        command: tunnel --no-autoupdate run
+        environment:
+            TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:?Set CLOUDFLARE_TUNNEL_TOKEN}
+        depends_on:
+            - haproxy
+            - node-one
+            - node-two
+
+    haproxy:
+        image: haproxy:3.2-alpine
+        restart: unless-stopped
+        volumes:
+            - ./haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+        depends_on:
+            - node-one
+            - node-two
+
+    node-one:
+        build:
+            context: .
+            dockerfile: Dockerfile
+        restart: unless-stopped
+        env_file: .env
+        environment:
+            KITTYSYNC_APP_DOMAIN: kittysync.kittycommittee.xyz
+            KITTYSYNC_IS_SECURE: "true"
+            KITTYSYNC_REDIS_HOST: redis
+            KITTYSYNC_DB_HOST: postgres
+        depends_on:
+            postgres:
+                condition: service_healthy
+            redis:
+                condition: service_healthy
+
+    node-two:
+        build:
+            context: .
+            dockerfile: Dockerfile
+        restart: unless-stopped
+        env_file: .env
+        environment:
+            KITTYSYNC_APP_DOMAIN: kittysync.kittycommittee.xyz
+            KITTYSYNC_IS_SECURE: "true"
+            KITTYSYNC_REDIS_HOST: redis
+            KITTYSYNC_DB_HOST: postgres
+        depends_on:
+            postgres:
+                condition: service_healthy
+            redis:
+                condition: service_healthy
+
+    postgres:
+        image: postgres:14.24
+        restart: unless-stopped
+        healthcheck:
+            test: ["CMD-SHELL", "pg_isready -U postgres"]
+            interval: 10s
+            timeout: 5s
+            retries: 5
+            start_period: 30s
+        volumes:
+            - postgres-data:/var/lib/postgresql
+        environment:
+            POSTGRES_PASSWORD: password
+            POSTGRES_USER: kittysync
+            POSTGRES_DB: kittysync
+
+    redis:
+        image: redis:8.10.3
+        restart: unless-stopped
+        healthcheck:
+            test: ["CMD", "redis-cli", "ping"]
+            interval: 10s
+            timeout: 5s
+            retries: 5
+            start_period: 30s
+
+volumes:
+    postgres-data:
