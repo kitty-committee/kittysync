@@ -3,7 +3,7 @@
     import ThemePicker from "#lib/ThemePicker.svelte";
     import { getUserCount } from "../+layout.svelte";
     import SiteHeader from "#lib/SiteHeader.svelte";
-    import { invalidate } from "$app/navigation";
+    import { goto } from "$app/navigation";
     import { resolve } from "$app/paths";
     import Fa from "svelte-fa";
 
@@ -35,7 +35,7 @@
 
             if (response.ok) {
                 // Document created successfully, reload the page to show the new document
-                await invalidate("/api/documents");
+                await goto(resolve("/app/(authenticated)/documents/[id]", { id: (await response.json()).id }));
             } else {
                 console.error("Failed to create document");
                 error = "Failed to create document";
