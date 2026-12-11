@@ -105,6 +105,22 @@ test("Create new session - Invalid credentials", async () => {
     expect(response.status).toBe(401);
 });
 
+test("Delete session", async () => {
+    await app.ready();
+
+    const address = app.server.address();
+    const port = typeof address === "string" ? address : address?.port;
+
+    const response = await fetch(`http://localhost:${port}/api/auth/session`, {
+        method: "DELETE",
+    });
+
+    expect(response.status).toBe(204);
+    expect(response.headers.getSetCookie()).toEqual(
+        expect.arrayContaining([expect.stringMatching(/^session=;.*max-age=0/i)]),
+    );
+});
+
 test("Get / Validate session data", async () => {
     await app.ready();
 

@@ -1,15 +1,17 @@
 <script lang="ts">
     import { faFile } from "@fortawesome/free-solid-svg-icons";
+    import PrimaryButton from "#lib/PrimaryButton.svelte";
+    import { goto, refreshAll } from "$app/navigation";
     import ThemePicker from "#lib/ThemePicker.svelte";
     import { getUserCount } from "../+layout.svelte";
     import SiteHeader from "#lib/SiteHeader.svelte";
-    import { goto } from "$app/navigation";
     import { resolve } from "$app/paths";
     import Fa from "svelte-fa";
 
     let props = $props();
     let data = $derived(props.data);
     let error = $state<string | null>(null);
+    let logoutError = $state<string | null>(null);
 
     /**
         Create a new document.
@@ -45,6 +47,24 @@
             error = "Error creating document" + String(err);
         }
     }
+
+    async function logout() {
+        logoutError = null;
+        try {
+            const response = await fetch("/api/auth/session", { method: "DELETE", credentials: "include" });
+            if (!response.ok) {
+                console.error("Failed to log out");
+                logoutError = "Failed to log out";
+                return;
+            }
+
+            await refreshAll();
+            await goto(resolve("/app/(unauthenticated)/login"));
+        } catch (err) {
+            console.error("Error logging out:", err);
+            logoutError = "Error logging out: " + String(err);
+        }
+    }
 </script>
 
 <svelte:head>
@@ -61,6 +81,14 @@
 <SiteHeader title="Documents" {actions} />
 
 <main class="main-content">
+    <div class="logout-actions">
+        <h1>Welcome {props.data.user.name}</h1>
+        <PrimaryButton type="button" onclick={logout}>Log out</PrimaryButton>
+        {#if logoutError}
+            <p class="logout-error">{logoutError}</p>
+        {/if}
+    </div>
+
     <div class="card">
         <h2 class="card-title">Create New Document</h2>
         <form class="create-form" method="POST" onsubmit={createDocument}>
@@ -116,6 +144,18 @@
         margin: 32px auto;
         padding: 0 16px;
         width: 100%;
+    }
+
+    .logout-actions {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+    }
+
+    .logout-error {
+        margin: 0;
+        color: var(--red);
     }
 
     .card {
