@@ -47,6 +47,10 @@
     }
 </script>
 
+<svelte:head>
+    <title>Documents - KittySync</title>
+</svelte:head>
+
 {#snippet actions()}
     <div class="document-header-actions">
         <p>Online users: {getUserCount() === -1 ? "???" : getUserCount()}</p>
