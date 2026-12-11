@@ -82,7 +82,7 @@
 
 <main class="main-content">
     <div class="logout-actions">
-        <h1>Welcome {props.data.user.name}</h1>
+        <h3>Welcome {props.data.user.name}</h3>
         <PrimaryButton type="button" onclick={logout}>Log out</PrimaryButton>
         {#if logoutError}
             <p class="logout-error">{logoutError}</p>
